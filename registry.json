@@ -3359,6 +3359,10 @@
           "type": "registry:ui"
         },
         {
+          "path": "src/components/ui/uml-diagram-delta.tsx",
+          "type": "registry:ui"
+        },
+        {
           "path": "src/components/ui/sequence-diagram.tsx",
           "type": "registry:ui"
         },

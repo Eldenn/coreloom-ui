@@ -3063,6 +3063,19 @@ export const es: Messages = {
     show: (name, what) => `Hallazgos de ${name}: ${what}`,
     described: (label, what) => `${label}. Hallazgo: ${what}`,
   },
+  diagramDelta: {
+    change: {
+      added: 'Añadido',
+      removed: 'Eliminado',
+      changed: 'Modificado',
+      moved: 'Movido',
+      rewired: 'Reconectado',
+    },
+    described: (label, change) => `${label}. ${change}`,
+    step: (change) => `${change}: `,
+    participants: 'Participantes que cambiaron',
+    participant: (name, change) => `${name}: ${change}`,
+  },
   findingCard: {
     severity: { low: 'Baja', medium: 'Media', high: 'Alta' },
     severityLabel: (level) => `Gravedad: ${level}`,

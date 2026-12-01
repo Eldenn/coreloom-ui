@@ -37,6 +37,8 @@ interface UmlAnnotation {
 }
 
 type AnnotationText = Messages['diagramAnnotations']
+/** A block's name in words ("Loop"), for a badge on it. */
+type BlockNames = Messages['diagram']['sequence']['blocks']
 
 const ICON: Record<UmlAnnotationStatus, LucideIcon> = {
   ok: CircleCheckIcon,
@@ -134,7 +136,7 @@ const BADGE_SPOT = 'absolute z-10 rounded-pill bg-card'
  * A badge on a canvas node keeps its size at every zoom, so it stays readable and easy to press on
  * a zoomed-out diagram; on a thumbnail it shrinks with the drawing.
  */
-function useBadgeScale(origin: 'top right' | 'top left'): React.CSSProperties | undefined {
+function useBadgeScale(origin: 'top right' | 'bottom right'): React.CSSProperties | undefined {
   const zoom = useStore((s) => s.transform[2])
   const { preview = false } = React.use(AnnotationContext)
   return preview ? undefined : { transform: `scale(${String(1 / zoom)})`, transformOrigin: origin }
@@ -226,8 +228,11 @@ function withAnnotation<P extends AnnotatedProps>(Shape: React.ComponentType<P>)
   return Annotated
 }
 
-/** Where a badge goes on a sequence diagram: a participant's top box, or the end of a message. */
-function sequenceSpots(layout: SequenceLayout, top: number) {
+/**
+ * Where a badge goes on a sequence diagram: a participant's top box, the end of a message, or the
+ * top right corner of a note or a block.
+ */
+function sequenceSpots(layout: SequenceLayout, top: number, blocks: BlockNames) {
   const actor = layout.columns.some((c) => c.kind === 'actor')
   const spots = new Map<string, { x: number; y: number; name: string }>()
   for (const col of layout.columns) {
@@ -239,6 +244,10 @@ function sequenceSpots(layout: SequenceLayout, top: number) {
   }
   const names = new Map(layout.columns.map((c) => [c.id, c.label]))
   for (const item of layout.items) {
+    if (item.type === 'note' || item.type === 'block') {
+      const name = item.type === 'note' ? item.text.replace(/\n/g, ' ') : blocks[item.kind]
+      spots.set(item.id, { x: item.x + item.width, y: top + item.y, name })
+    }
     if (item.type !== 'message') continue
     const x = item.self ? item.from + 44 : Math.max(item.from, item.to) - 12
     const name = item.text || `${names.get(item.fromId) ?? ''} → ${names.get(item.toId) ?? ''}`
@@ -258,8 +267,9 @@ function SequenceAnnotations({
   /** How far below the box's top the drawing starts. */
   top?: number
 }) {
+  const blocks = useCoreloomI18n().messages.diagram.sequence.blocks
   if (!annotations.size) return null
-  const spots = sequenceSpots(layout, top)
+  const spots = sequenceSpots(layout, top, blocks)
   return [...annotations.values()].map((annotation) => {
     const spot = spots.get(annotation.element)
     if (!spot) return null
