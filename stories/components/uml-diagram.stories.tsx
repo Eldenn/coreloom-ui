@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import * as React from 'react'
 
-import { type UmlAnnotation, UmlDiagram } from '@/components/ui/uml-diagram'
+import { type UmlAnnotation, type UmlDeltaMark, UmlDiagram } from '@/components/ui/uml-diagram'
 import type { UmlLayout, UmlSpec } from '@/lib/uml'
 import { addRelation, deleteItems, type UmlSelection } from '@/lib/uml-edit'
 import { renameElement } from '@/lib/uml-edit-fields'
@@ -11,6 +11,8 @@ import {
   c4BusyText,
   c4ContainerText,
   c4ContextText,
+  classAfterText,
+  classBeforeText,
   classText,
   componentText,
   deploymentText,
@@ -19,7 +21,11 @@ import {
   fromPlantUml,
   packageText,
   regionsText,
+  sequenceAfterText,
+  sequenceBeforeText,
   sequenceText,
+  stateAfterText,
+  stateBeforeText,
   stateText,
   usecaseText,
 } from './uml-data'
@@ -341,5 +347,153 @@ export const FrenchAnnotated: Story = {
       // L’app affiche les constats de l’élément.
     },
   },
+  globals: { locale: 'fr' },
+}
+
+/**
+ * What changed between two versions, as an app computes it: each side marks its own parts (a
+ * removed one on the before side, an added one on the after side), by element id and by relation
+ * index in that version's list.
+ */
+const CLASS_BEFORE: UmlDeltaMark[] = [
+  { element: 'Order', change: 'changed' },
+  { element: 'Invoice', change: 'removed' },
+  { relation: 1, change: 'rewired' },
+  { relation: 2, change: 'removed' },
+]
+const CLASS_AFTER: UmlDeltaMark[] = [
+  { element: 'Order', change: 'changed' },
+  { element: 'Refund', change: 'added' },
+  { relation: 1, change: 'rewired' },
+  { relation: 2, change: 'added' },
+]
+
+/** Two versions of a diagram side by side (stacked on a phone), each with its own marks. */
+function BeforeAfter({
+  before,
+  after,
+  height,
+  names = ['Before', 'After'],
+}: {
+  before: { diagram: UmlSpec; delta: readonly UmlDeltaMark[] }
+  after: { diagram: UmlSpec; delta: readonly UmlDeltaMark[] }
+  height: number | string
+  names?: [string, string]
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {[before, after].map((side, i) => (
+        <div key={names[i]} className="flex min-w-0 flex-col gap-2">
+          <p className="font-mono text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+            {names[i]}
+          </p>
+          <UmlDiagram
+            diagram={side.diagram}
+            delta={side.delta}
+            height={height}
+            label={names[i]}
+            controls={false}
+          />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * `delta`: what changed between two versions. An element gets a ring in the change’s colour and a
+ * badge whose icon says the change (+ added, − removed and dashed, a delta for changed, arrows for
+ * moved, a route for rewired); a relation gets its stroke and the same badge. Each part’s
+ * accessible name ends with the change.
+ */
+export const Delta: Story = {
+  args: { height: 380 },
+  render: (args) => (
+    <BeforeAfter
+      height={args.height ?? 380}
+      before={{ diagram: fromMermaid(classBeforeText), delta: CLASS_BEFORE }}
+      after={{ diagram: fromMermaid(classAfterText), delta: CLASS_AFTER }}
+    />
+  ),
+}
+
+/** A state moved into a composite state, transitions rewired, a state added and one removed. */
+export const DeltaState: Story = {
+  args: { height: 460 },
+  render: (args) => (
+    <BeforeAfter
+      height={args.height ?? 380}
+      before={{
+        diagram: fromMermaid(stateBeforeText),
+        delta: [
+          { element: 'Archived', change: 'moved' },
+          { element: 'Withdrawn', change: 'removed' },
+          { relation: 3, change: 'rewired' },
+          { relation: 5, change: 'rewired' },
+          { relation: 6, change: 'removed' },
+        ],
+      }}
+      after={{
+        diagram: fromMermaid(stateAfterText),
+        delta: [
+          { element: 'Archived', change: 'moved' },
+          { element: 'Rejected', change: 'added' },
+          { relation: 3, change: 'rewired' },
+          { relation: 5, change: 'rewired' },
+          { relation: 6, change: 'added' },
+        ],
+      }}
+    />
+  ),
+}
+
+/** Participants and steps (`step:<path>`) marked; the steps list says each change in words. */
+export const DeltaSequence: Story = {
+  args: { height: 520 },
+  render: (args) => (
+    <BeforeAfter
+      height={args.height ?? 380}
+      before={{
+        diagram: fromMermaid(sequenceBeforeText),
+        delta: [
+          { element: 'step:1', change: 'changed' },
+          { element: 'step:3', change: 'removed' },
+        ],
+      }}
+      after={{
+        diagram: fromMermaid(sequenceAfterText),
+        delta: [
+          { element: 'P', change: 'added' },
+          { element: 'step:1', change: 'changed' },
+          { element: 'step:2', change: 'added' },
+          { element: 'step:3', change: 'added' },
+          { element: 'step:5', change: 'added' },
+        ],
+      }}
+    />
+  ),
+}
+
+/** A thumbnail keeps the rings, strokes and badges; an image made with `toImage` leaves them out. */
+export const DeltaPreview: Story = {
+  args: {
+    diagram: fromMermaid(classAfterText),
+    delta: CLASS_AFTER,
+    preview: true,
+    height: 220,
+    label: 'Orders, after',
+  },
+}
+
+export const FrenchDelta: Story = {
+  args: { height: 380 },
+  render: (args) => (
+    <BeforeAfter
+      height={args.height ?? 380}
+      names={['Avant', 'Après']}
+      before={{ diagram: fromMermaid(classBeforeText), delta: CLASS_BEFORE }}
+      after={{ diagram: fromMermaid(classAfterText), delta: CLASS_AFTER }}
+    />
+  ),
   globals: { locale: 'fr' },
 }
