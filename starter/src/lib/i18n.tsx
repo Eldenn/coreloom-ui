@@ -3018,6 +3018,19 @@ const en = {
     show: (name: string, what: string) => `Findings for ${name}: ${what}`,
     described: (label: string, what: string) => `${label}. Finding: ${what}`,
   },
+  diagramDelta: {
+    change: {
+      added: 'Added',
+      removed: 'Removed',
+      changed: 'Changed',
+      moved: 'Moved',
+      rewired: 'Rewired',
+    },
+    described: (label: string, change: string) => `${label}. ${change}`,
+    step: (change: string) => `${change}: `,
+    participants: 'Participants that changed',
+    participant: (name: string, change: string) => `${name}: ${change}`,
+  },
   findingCard: {
     severity: { low: 'Low', medium: 'Medium', high: 'High' },
     severityLabel: (level: string) => `Severity: ${level}`,
@@ -6531,6 +6544,19 @@ const fr: Messages = {
     withCount: (what, count) => `${what}, ${count} ${count === 1 ? 'constat' : 'constats'}`,
     show: (name, what) => `Constats pour ${name} : ${what}`,
     described: (label, what) => `${label}. Constat : ${what}`,
+  },
+  diagramDelta: {
+    change: {
+      added: 'Ajouté',
+      removed: 'Supprimé',
+      changed: 'Modifié',
+      moved: 'Déplacé',
+      rewired: 'Reconnecté',
+    },
+    described: (label, change) => `${label}. ${change}`,
+    step: (change) => `${change} : `,
+    participants: 'Participants modifiés',
+    participant: (name, change) => `${name} : ${change}`,
   },
   findingCard: {
     severity: { low: 'Faible', medium: 'Moyenne', high: 'Élevée' },
