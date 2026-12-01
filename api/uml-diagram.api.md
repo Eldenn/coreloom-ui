@@ -20,6 +20,8 @@ type UmlAnnotationStatus = 'error' | 'warning' | 'ok' | 'unknown'
 type UmlContextActions = (target: UmlContextTarget) => readonly DiagramContextAction[]
 type UmlContextPart = { type: 'element'; id: string; label: string; } | { type: 'relation'; index: number; label: string; } | { type: 'member'; element: string; index: number; label: string; } | { type: 'step'; id: string; label: string; }
 type UmlContextTarget = UmlContextPart | { type: 'selection'; selection: UmlSelection; targets: readonly UmlContextPart[]; label: string; }
+type UmlDeltaChange = 'added' | 'removed' | 'changed' | 'moved' | 'rewired'
+type UmlDeltaMark = { element: string; change: UmlDeltaChange; } | { relation: number; change: UmlDeltaChange; }
 function UmlDiagram
 UmlDiagram.diagram: UmlSpec
 UmlDiagram.editable?: boolean | undefined
@@ -37,6 +39,7 @@ UmlDiagram.onRename?: ((id: string, name: string) => void) | undefined
 UmlDiagram.onElementDrop?: ((type: string, position: UmlPoint) => void) | undefined
 UmlDiagram.annotations?: readonly UmlAnnotation[] | undefined
 UmlDiagram.onAnnotationSelect?: ((element: string) => void) | undefined
+UmlDiagram.delta?: readonly UmlDeltaMark[] | undefined
 UmlDiagram.contextActions?: UmlContextActions | undefined
 UmlDiagram.onDuplicate?: ((selection: UmlSelection) => void) | undefined
 UmlDiagram.onMemberDelete?: ((element: string, index: number) => void) | undefined
@@ -61,6 +64,7 @@ UmlDiagramProps.onRename?: ((id: string, name: string) => void) | undefined
 UmlDiagramProps.onElementDrop?: ((type: string, position: UmlPoint) => void) | undefined
 UmlDiagramProps.annotations?: readonly UmlAnnotation[] | undefined
 UmlDiagramProps.onAnnotationSelect?: ((element: string) => void) | undefined
+UmlDiagramProps.delta?: readonly UmlDeltaMark[] | undefined
 UmlDiagramProps.contextActions?: UmlContextActions | undefined
 UmlDiagramProps.onDuplicate?: ((selection: UmlSelection) => void) | undefined
 UmlDiagramProps.onMemberDelete?: ((element: string, index: number) => void) | undefined
@@ -121,25 +125,25 @@ type UmlContextTarget = UmlContextPart | { type: 'selection'; selection: UmlSele
 ```ts
 function BoxShape
 BoxShape.node: DiagramNode
-type DiagramFlowEdge = import(".pnpm/@xyflow+system@0.0.83/node_modules/@xyflow/system").EdgeBase<{ edge: DiagramEdge; markers: string; route?: Route; }, 'uml'> & import("@xyflow/react").EdgeLabelOptions & { style?: import("react").CSSProperties; className?: string; reconnectable?: boolean | import("@xyflow/react").HandleType; focusable?: boolean; ariaRole?: import("react").AriaRole; domAttributes?: Omit<import("react").SVGAttributes<SVGGElement>, 'id' | 'style' | 'className' | 'role' | 'aria-label' | 'dangerouslySetInnerHTML'>; }
+type DiagramFlowEdge = import(".pnpm/@xyflow+system@0.0.83/node_modules/@xyflow/system").EdgeBase<{ edge: DiagramEdge; markers: string; route?: Route; delta?: UmlDeltaChange | undefined; }, 'uml'> & import("@xyflow/react").EdgeLabelOptions & { style?: React.CSSProperties; className?: string; reconnectable?: boolean | import("@xyflow/react").HandleType; focusable?: boolean; ariaRole?: React.AriaRole; domAttributes?: Omit<React.SVGAttributes<SVGGElement>, 'id' | 'style' | 'className' | 'role' | 'aria-label' | 'dangerouslySetInnerHTML'>; }
 type DiagramFlowNode = BoxNodeType | PseudoNodeType | FrameNodeType | Node<NodeData, 'actor'> | Node<NodeData, 'ellipse'> | Node<NodeData, 'decision'> | Node<NodeData, 'lollipop'> | Node<NodeData, 'port'> | Node<NodeData, 'folder'>
 function DiagramMarkers
 DiagramMarkers.prefix: string
 const EDGE_TYPES: {}
-EDGE_TYPES.uml: ({ source, target, data, selected }: EdgeProps<DiagramFlowEdge>) => import("react").JSX.Element | null
+EDGE_TYPES.uml: ({ source, target, data, selected }: EdgeProps<DiagramFlowEdge>) => React.JSX.Element | null
 function edgeText(edge: DiagramEdge) => string
 function eyebrow(node: DiagramNode, t: DiagramText) => string | null
 const FOLDER_TAB: 23
 const NODE_TYPES: {}
-NODE_TYPES.box: (props: NodeProps<BoxNodeType>) => import("react").JSX.Element
-NODE_TYPES.pseudo: (props: NodeProps<PseudoNodeType>) => import("react").JSX.Element
-NODE_TYPES.frame: (props: NodeProps<FrameNodeType>) => import("react").JSX.Element
-NODE_TYPES.actor: (props: NodeProps<{ id: string; position: import("@xyflow/react").XYPosition; data: NodeData; sourcePosition?: import("@xyflow/react").Position; targetPosition?: import("@xyflow/react").Position; hidden?: boolean; selected?: boolean; dragging?: boolean; draggable?: boolean; selectable?: boolean; connectable?: boolean; deletable?: boolean; dragHandle?: string; width?: number; height?: number; initialWidth?: number; initialHeight?: number; parentId?: string; zIndex?: number; extent?: 'parent' | import("@xyflow/react").CoordinateExtent | null; expandParent?: boolean; ariaLabel?: string; origin?: import("@xyflow/react").NodeOrigin; handles?: import("@xyflow/react").NodeHandle[]; measured?: { width?: number; height?: number; }; } & { type: 'actor'; } & { style?: import("react").CSSProperties; className?: string; resizing?: boolean; focusable?: boolean; ariaRole?: import("react").AriaRole; domAttributes?: Omit<import("react").HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role' | 'aria-label' | 'defaultValue' | 'dangerouslySetInnerHTML' | keyof import("react").DOMAttributes<HTMLDivElement>>; }>) => import("react").JSX.Element
-NODE_TYPES.ellipse: (props: NodeProps<{ id: string; position: import("@xyflow/react").XYPosition; data: NodeData; sourcePosition?: import("@xyflow/react").Position; targetPosition?: import("@xyflow/react").Position; hidden?: boolean; selected?: boolean; dragging?: boolean; draggable?: boolean; selectable?: boolean; connectable?: boolean; deletable?: boolean; dragHandle?: string; width?: number; height?: number; initialWidth?: number; initialHeight?: number; parentId?: string; zIndex?: number; extent?: 'parent' | import("@xyflow/react").CoordinateExtent | null; expandParent?: boolean; ariaLabel?: string; origin?: import("@xyflow/react").NodeOrigin; handles?: import("@xyflow/react").NodeHandle[]; measured?: { width?: number; height?: number; }; } & { type: 'ellipse'; } & { style?: import("react").CSSProperties; className?: string; resizing?: boolean; focusable?: boolean; ariaRole?: import("react").AriaRole; domAttributes?: Omit<import("react").HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role' | 'aria-label' | 'defaultValue' | 'dangerouslySetInnerHTML' | keyof import("react").DOMAttributes<HTMLDivElement>>; }>) => import("react").JSX.Element
-NODE_TYPES.decision: (props: NodeProps<{ id: string; position: import("@xyflow/react").XYPosition; data: NodeData; sourcePosition?: import("@xyflow/react").Position; targetPosition?: import("@xyflow/react").Position; hidden?: boolean; selected?: boolean; dragging?: boolean; draggable?: boolean; selectable?: boolean; connectable?: boolean; deletable?: boolean; dragHandle?: string; width?: number; height?: number; initialWidth?: number; initialHeight?: number; parentId?: string; zIndex?: number; extent?: 'parent' | import("@xyflow/react").CoordinateExtent | null; expandParent?: boolean; ariaLabel?: string; origin?: import("@xyflow/react").NodeOrigin; handles?: import("@xyflow/react").NodeHandle[]; measured?: { width?: number; height?: number; }; } & { type: 'decision'; } & { style?: import("react").CSSProperties; className?: string; resizing?: boolean; focusable?: boolean; ariaRole?: import("react").AriaRole; domAttributes?: Omit<import("react").HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role' | 'aria-label' | 'defaultValue' | 'dangerouslySetInnerHTML' | keyof import("react").DOMAttributes<HTMLDivElement>>; }>) => import("react").JSX.Element
-NODE_TYPES.lollipop: (props: NodeProps<{ id: string; position: import("@xyflow/react").XYPosition; data: NodeData; sourcePosition?: import("@xyflow/react").Position; targetPosition?: import("@xyflow/react").Position; hidden?: boolean; selected?: boolean; dragging?: boolean; draggable?: boolean; selectable?: boolean; connectable?: boolean; deletable?: boolean; dragHandle?: string; width?: number; height?: number; initialWidth?: number; initialHeight?: number; parentId?: string; zIndex?: number; extent?: 'parent' | import("@xyflow/react").CoordinateExtent | null; expandParent?: boolean; ariaLabel?: string; origin?: import("@xyflow/react").NodeOrigin; handles?: import("@xyflow/react").NodeHandle[]; measured?: { width?: number; height?: number; }; } & { type: 'lollipop'; } & { style?: import("react").CSSProperties; className?: string; resizing?: boolean; focusable?: boolean; ariaRole?: import("react").AriaRole; domAttributes?: Omit<import("react").HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role' | 'aria-label' | 'defaultValue' | 'dangerouslySetInnerHTML' | keyof import("react").DOMAttributes<HTMLDivElement>>; }>) => import("react").JSX.Element
-NODE_TYPES.port: (props: NodeProps<{ id: string; position: import("@xyflow/react").XYPosition; data: NodeData; sourcePosition?: import("@xyflow/react").Position; targetPosition?: import("@xyflow/react").Position; hidden?: boolean; selected?: boolean; dragging?: boolean; draggable?: boolean; selectable?: boolean; connectable?: boolean; deletable?: boolean; dragHandle?: string; width?: number; height?: number; initialWidth?: number; initialHeight?: number; parentId?: string; zIndex?: number; extent?: 'parent' | import("@xyflow/react").CoordinateExtent | null; expandParent?: boolean; ariaLabel?: string; origin?: import("@xyflow/react").NodeOrigin; handles?: import("@xyflow/react").NodeHandle[]; measured?: { width?: number; height?: number; }; } & { type: 'port'; } & { style?: import("react").CSSProperties; className?: string; resizing?: boolean; focusable?: boolean; ariaRole?: import("react").AriaRole; domAttributes?: Omit<import("react").HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role' | 'aria-label' | 'defaultValue' | 'dangerouslySetInnerHTML' | keyof import("react").DOMAttributes<HTMLDivElement>>; }>) => import("react").JSX.Element
-NODE_TYPES.folder: (props: NodeProps<{ id: string; position: import("@xyflow/react").XYPosition; data: NodeData; sourcePosition?: import("@xyflow/react").Position; targetPosition?: import("@xyflow/react").Position; hidden?: boolean; selected?: boolean; dragging?: boolean; draggable?: boolean; selectable?: boolean; connectable?: boolean; deletable?: boolean; dragHandle?: string; width?: number; height?: number; initialWidth?: number; initialHeight?: number; parentId?: string; zIndex?: number; extent?: 'parent' | import("@xyflow/react").CoordinateExtent | null; expandParent?: boolean; ariaLabel?: string; origin?: import("@xyflow/react").NodeOrigin; handles?: import("@xyflow/react").NodeHandle[]; measured?: { width?: number; height?: number; }; } & { type: 'folder'; } & { style?: import("react").CSSProperties; className?: string; resizing?: boolean; focusable?: boolean; ariaRole?: import("react").AriaRole; domAttributes?: Omit<import("react").HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role' | 'aria-label' | 'defaultValue' | 'dangerouslySetInnerHTML' | keyof import("react").DOMAttributes<HTMLDivElement>>; }>) => import("react").JSX.Element
+NODE_TYPES.box: (props: NodeProps<BoxNodeType>) => React.JSX.Element
+NODE_TYPES.pseudo: (props: NodeProps<PseudoNodeType>) => React.JSX.Element
+NODE_TYPES.frame: (props: NodeProps<FrameNodeType>) => React.JSX.Element
+NODE_TYPES.actor: (props: NodeProps<{ id: string; position: import("@xyflow/react").XYPosition; data: NodeData; sourcePosition?: import("@xyflow/react").Position; targetPosition?: import("@xyflow/react").Position; hidden?: boolean; selected?: boolean; dragging?: boolean; draggable?: boolean; selectable?: boolean; connectable?: boolean; deletable?: boolean; dragHandle?: string; width?: number; height?: number; initialWidth?: number; initialHeight?: number; parentId?: string; zIndex?: number; extent?: 'parent' | import("@xyflow/react").CoordinateExtent | null; expandParent?: boolean; ariaLabel?: string; origin?: import("@xyflow/react").NodeOrigin; handles?: import("@xyflow/react").NodeHandle[]; measured?: { width?: number; height?: number; }; } & { type: 'actor'; } & { style?: React.CSSProperties; className?: string; resizing?: boolean; focusable?: boolean; ariaRole?: React.AriaRole; domAttributes?: Omit<React.HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role' | 'aria-label' | 'defaultValue' | 'dangerouslySetInnerHTML' | keyof React.DOMAttributes<HTMLDivElement>>; }>) => React.JSX.Element
+NODE_TYPES.ellipse: (props: NodeProps<{ id: string; position: import("@xyflow/react").XYPosition; data: NodeData; sourcePosition?: import("@xyflow/react").Position; targetPosition?: import("@xyflow/react").Position; hidden?: boolean; selected?: boolean; dragging?: boolean; draggable?: boolean; selectable?: boolean; connectable?: boolean; deletable?: boolean; dragHandle?: string; width?: number; height?: number; initialWidth?: number; initialHeight?: number; parentId?: string; zIndex?: number; extent?: 'parent' | import("@xyflow/react").CoordinateExtent | null; expandParent?: boolean; ariaLabel?: string; origin?: import("@xyflow/react").NodeOrigin; handles?: import("@xyflow/react").NodeHandle[]; measured?: { width?: number; height?: number; }; } & { type: 'ellipse'; } & { style?: React.CSSProperties; className?: string; resizing?: boolean; focusable?: boolean; ariaRole?: React.AriaRole; domAttributes?: Omit<React.HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role' | 'aria-label' | 'defaultValue' | 'dangerouslySetInnerHTML' | keyof React.DOMAttributes<HTMLDivElement>>; }>) => React.JSX.Element
+NODE_TYPES.decision: (props: NodeProps<{ id: string; position: import("@xyflow/react").XYPosition; data: NodeData; sourcePosition?: import("@xyflow/react").Position; targetPosition?: import("@xyflow/react").Position; hidden?: boolean; selected?: boolean; dragging?: boolean; draggable?: boolean; selectable?: boolean; connectable?: boolean; deletable?: boolean; dragHandle?: string; width?: number; height?: number; initialWidth?: number; initialHeight?: number; parentId?: string; zIndex?: number; extent?: 'parent' | import("@xyflow/react").CoordinateExtent | null; expandParent?: boolean; ariaLabel?: string; origin?: import("@xyflow/react").NodeOrigin; handles?: import("@xyflow/react").NodeHandle[]; measured?: { width?: number; height?: number; }; } & { type: 'decision'; } & { style?: React.CSSProperties; className?: string; resizing?: boolean; focusable?: boolean; ariaRole?: React.AriaRole; domAttributes?: Omit<React.HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role' | 'aria-label' | 'defaultValue' | 'dangerouslySetInnerHTML' | keyof React.DOMAttributes<HTMLDivElement>>; }>) => React.JSX.Element
+NODE_TYPES.lollipop: (props: NodeProps<{ id: string; position: import("@xyflow/react").XYPosition; data: NodeData; sourcePosition?: import("@xyflow/react").Position; targetPosition?: import("@xyflow/react").Position; hidden?: boolean; selected?: boolean; dragging?: boolean; draggable?: boolean; selectable?: boolean; connectable?: boolean; deletable?: boolean; dragHandle?: string; width?: number; height?: number; initialWidth?: number; initialHeight?: number; parentId?: string; zIndex?: number; extent?: 'parent' | import("@xyflow/react").CoordinateExtent | null; expandParent?: boolean; ariaLabel?: string; origin?: import("@xyflow/react").NodeOrigin; handles?: import("@xyflow/react").NodeHandle[]; measured?: { width?: number; height?: number; }; } & { type: 'lollipop'; } & { style?: React.CSSProperties; className?: string; resizing?: boolean; focusable?: boolean; ariaRole?: React.AriaRole; domAttributes?: Omit<React.HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role' | 'aria-label' | 'defaultValue' | 'dangerouslySetInnerHTML' | keyof React.DOMAttributes<HTMLDivElement>>; }>) => React.JSX.Element
+NODE_TYPES.port: (props: NodeProps<{ id: string; position: import("@xyflow/react").XYPosition; data: NodeData; sourcePosition?: import("@xyflow/react").Position; targetPosition?: import("@xyflow/react").Position; hidden?: boolean; selected?: boolean; dragging?: boolean; draggable?: boolean; selectable?: boolean; connectable?: boolean; deletable?: boolean; dragHandle?: string; width?: number; height?: number; initialWidth?: number; initialHeight?: number; parentId?: string; zIndex?: number; extent?: 'parent' | import("@xyflow/react").CoordinateExtent | null; expandParent?: boolean; ariaLabel?: string; origin?: import("@xyflow/react").NodeOrigin; handles?: import("@xyflow/react").NodeHandle[]; measured?: { width?: number; height?: number; }; } & { type: 'port'; } & { style?: React.CSSProperties; className?: string; resizing?: boolean; focusable?: boolean; ariaRole?: React.AriaRole; domAttributes?: Omit<React.HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role' | 'aria-label' | 'defaultValue' | 'dangerouslySetInnerHTML' | keyof React.DOMAttributes<HTMLDivElement>>; }>) => React.JSX.Element
+NODE_TYPES.folder: (props: NodeProps<{ id: string; position: import("@xyflow/react").XYPosition; data: NodeData; sourcePosition?: import("@xyflow/react").Position; targetPosition?: import("@xyflow/react").Position; hidden?: boolean; selected?: boolean; dragging?: boolean; draggable?: boolean; selectable?: boolean; connectable?: boolean; deletable?: boolean; dragHandle?: string; width?: number; height?: number; initialWidth?: number; initialHeight?: number; parentId?: string; zIndex?: number; extent?: 'parent' | import("@xyflow/react").CoordinateExtent | null; expandParent?: boolean; ariaLabel?: string; origin?: import("@xyflow/react").NodeOrigin; handles?: import("@xyflow/react").NodeHandle[]; measured?: { width?: number; height?: number; }; } & { type: 'folder'; } & { style?: React.CSSProperties; className?: string; resizing?: boolean; focusable?: boolean; ariaRole?: React.AriaRole; domAttributes?: Omit<React.HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role' | 'aria-label' | 'defaultValue' | 'dangerouslySetInnerHTML' | keyof React.DOMAttributes<HTMLDivElement>>; }>) => React.JSX.Element
 function nodeLabel(node: DiagramNode, t: DiagramText) => string
 ```
 
@@ -167,13 +171,15 @@ PortNode.*: @xyflow/system
 ```ts
 function DiagramMarkers
 DiagramMarkers.prefix: string
+function SequenceMarkers
+SequenceMarkers.prefix: string
 ```
 
 ## src/components/ui/uml-diagram-flow.ts
 
 ```ts
-function flowEdges(input: { graph: DiagramGraph; boxes: Map<string, LayoutBox>; markers: string; selected: ReadonlySet<number>; t: DiagramText; }) => DiagramFlowEdge[]
-function flowNodes(input: { graph: DiagramGraph; boxes: Map<string, LayoutBox>; editable: boolean; connectable: boolean; selected: ReadonlySet<string>; highlighted?: readonly string[] | undefined; exporting?: boolean; layer?: AnnotationLayer; t: DiagramText; }) => DiagramFlowNode[]
+function flowEdges(input: { graph: DiagramGraph; boxes: Map<string, LayoutBox>; markers: string; selected: ReadonlySet<number>; delta?: DeltaLayer; t: DiagramText; }) => DiagramFlowEdge[]
+function flowNodes(input: { graph: DiagramGraph; boxes: Map<string, LayoutBox>; editable: boolean; connectable: boolean; selected: ReadonlySet<string>; highlighted?: readonly string[] | undefined; exporting?: boolean; layer?: AnnotationLayer; delta?: DeltaLayer; t: DiagramText; }) => DiagramFlowNode[]
 function movedLayout(changes: NodeChange<DiagramFlowNode>[], current: UmlLayout) => UmlLayout | null
 function nextSelection(current: UmlSelection, changes: (NodeChange<DiagramFlowNode> | EdgeChange<DiagramFlowEdge>)[], kind: 'elements' | 'relations') => UmlSelection | null
 ```
@@ -236,10 +242,13 @@ AnnotationLayer.t.show: (name: string, what: string) => string
 AnnotationLayer.t.described: (label: string, what: string) => string
 function annotationMap(annotations: readonly UmlAnnotation[] | undefined) => ReadonlyMap<string, UmlAnnotation>
 function annotationText(annotation: UmlAnnotation, t: AnnotationText) => string
+const BADGE_LOOK: 'h-6 min-w-6 gap-1 px-1.5 py-0 shadow-sm ring-2 ring-background'
+const BADGE_SPOT: 'absolute z-10 rounded-pill bg-card'
 function SequenceAnnotations
 SequenceAnnotations.layout: SequenceLayout
 SequenceAnnotations.annotations: ReadonlyMap<string, UmlAnnotation>
 SequenceAnnotations.top?: number | undefined
+function sequenceSpots(layout: SequenceLayout, top: number, blocks: BlockNames) => Map<string, { x: number; y: number; name: string; }>
 type UmlAnnotation = {}
 UmlAnnotation.element: string
 UmlAnnotation.status: UmlAnnotationStatus
@@ -247,7 +256,64 @@ UmlAnnotation.count?: number | undefined
 UmlAnnotation.label?: string | undefined
 type UmlAnnotationStatus = 'error' | 'warning' | 'ok' | 'unknown'
 function useAnnotationLayer({ annotations, onAnnotationSelect, exporting, preview, }: { annotations: readonly UmlAnnotation[] | undefined; onAnnotationSelect: ((element: string) => void) | undefined; exporting: boolean; preview: boolean; }) => AnnotationLayer
+function useBadgeScale(origin: 'top right' | 'bottom right') => React.CSSProperties | undefined
 function withAnnotation<P extends AnnotatedProps>(Shape: React.ComponentType<P>) => (props: P) => React.JSX.Element
+```
+
+## src/components/ui/uml-diagram-delta.tsx
+
+```ts
+function DeltaBadge
+DeltaBadge.change: UmlDeltaChange
+DeltaBadge.className?: string | undefined
+DeltaBadge.style?: React.CSSProperties | undefined
+type DeltaLayer = {}
+DeltaLayer.t: {}
+DeltaLayer.t.change: {}
+DeltaLayer.t.change.added: string
+DeltaLayer.t.change.removed: string
+DeltaLayer.t.change.changed: string
+DeltaLayer.t.change.moved: string
+DeltaLayer.t.change.rewired: string
+DeltaLayer.t.described: (label: string, change: string) => string
+DeltaLayer.t.step: (change: string) => string
+DeltaLayer.t.participants: string
+DeltaLayer.t.participant: (name: string, change: string) => string
+DeltaLayer.elements: ReadonlyMap<string, UmlDeltaChange>
+DeltaLayer.relations: ReadonlyMap<number, UmlDeltaChange>
+type DeltaMarks = {}
+DeltaMarks.elements: ReadonlyMap<string, UmlDeltaChange>
+DeltaMarks.relations: ReadonlyMap<number, UmlDeltaChange>
+function deltaMarks(delta: readonly UmlDeltaMark[] | undefined) => DeltaMarks
+function deltaStroke(change: UmlDeltaChange | undefined) => React.CSSProperties | undefined
+function EdgeDeltaBadge
+EdgeDeltaBadge.change: UmlDeltaChange
+EdgeDeltaBadge.at: {}
+EdgeDeltaBadge.at.x: number
+EdgeDeltaBadge.at.y: number
+EdgeDeltaBadge.label: number | null
+function ParticipantChanges
+ParticipantChanges.names: ReadonlyMap<string, string>
+ParticipantChanges.marks: ReadonlyMap<string, UmlDeltaChange>
+ParticipantChanges.t: {}
+ParticipantChanges.t.change: {}
+ParticipantChanges.t.change.added: string
+ParticipantChanges.t.change.removed: string
+ParticipantChanges.t.change.changed: string
+ParticipantChanges.t.change.moved: string
+ParticipantChanges.t.change.rewired: string
+ParticipantChanges.t.described: (label: string, change: string) => string
+ParticipantChanges.t.step: (change: string) => string
+ParticipantChanges.t.participants: string
+ParticipantChanges.t.participant: (name: string, change: string) => string
+function SequenceDelta
+SequenceDelta.layout: SequenceLayout
+SequenceDelta.marks: ReadonlyMap<string, UmlDeltaChange>
+SequenceDelta.top?: number | undefined
+type UmlDeltaChange = 'added' | 'removed' | 'changed' | 'moved' | 'rewired'
+type UmlDeltaMark = { element: string; change: UmlDeltaChange; } | { relation: number; change: UmlDeltaChange; }
+function useDeltaLayer(delta: readonly UmlDeltaMark[] | undefined, exporting: boolean) => DeltaLayer
+function withDelta<P extends ChangedProps>(Shape: React.ComponentType<P>) => (props: P) => React.JSX.Element
 ```
 
 ## src/components/ui/sequence-diagram.tsx
@@ -261,6 +327,7 @@ SequenceDiagramView.selected?: readonly string[] | undefined
 SequenceDiagramView.onSelect?: ((id: string | null, additive: boolean) => void) | undefined
 SequenceDiagramView.annotations?: readonly UmlAnnotation[] | undefined
 SequenceDiagramView.onAnnotationSelect?: ((element: string) => void) | undefined
+SequenceDiagramView.delta?: readonly UmlDeltaMark[] | undefined
 SequenceDiagramView.fit?: boolean | undefined
 SequenceDiagramView.contextActions?: UmlContextActions | undefined
 SequenceDiagramView.ref?: React.Ref<HTMLDivElement> | undefined
@@ -273,6 +340,7 @@ SequenceDiagramViewProps.selected?: readonly string[] | undefined
 SequenceDiagramViewProps.onSelect?: ((id: string | null, additive: boolean) => void) | undefined
 SequenceDiagramViewProps.annotations?: readonly UmlAnnotation[] | undefined
 SequenceDiagramViewProps.onAnnotationSelect?: ((element: string) => void) | undefined
+SequenceDiagramViewProps.delta?: readonly UmlDeltaMark[] | undefined
 SequenceDiagramViewProps.fit?: boolean | undefined
 SequenceDiagramViewProps.contextActions?: UmlContextActions | undefined
 SequenceDiagramViewProps.ref?: React.Ref<HTMLDivElement> | undefined

@@ -38,6 +38,11 @@ import {
   type UmlContextPart,
   type UmlContextTarget,
 } from '@/components/ui/uml-diagram-context'
+import {
+  type UmlDeltaChange,
+  type UmlDeltaMark,
+  useDeltaLayer,
+} from '@/components/ui/uml-diagram-delta'
 import { flowEdges, flowNodes, movedLayout, nextSelection } from '@/components/ui/uml-diagram-flow'
 import {
   type DiagramFlowEdge,
@@ -116,6 +121,13 @@ interface UmlDiagramProps {
   annotations?: readonly UmlAnnotation[]
   /** Makes each badge a button that hands its element's id back (the app shows its findings). */
   onAnnotationSelect?: (element: string) => void
+  /**
+   * What changed between two versions of the diagram (before and after a milestone, or a proposed
+   * change): an element by id, a relation by its index. Each gets a ring or a stroke in the
+   * change's colour, a badge with its icon, and the change in its accessible name. Ids or indexes
+   * that aren't in the diagram are skipped.
+   */
+  delta?: readonly UmlDeltaMark[]
   /**
    * The app's entries in the menu a right-click, a long press or the context-menu key opens on an
    * element, a member, a relation or a sequence step, after the drawing's own ones (with
@@ -417,6 +429,7 @@ function DiagramCanvas(props: CanvasProps) {
     onElementDrop,
     annotations,
     onAnnotationSelect,
+    delta: deltaMarks,
     ref,
   } = props
   const { messages } = useCoreloomI18n()
@@ -443,11 +456,13 @@ function DiagramCanvas(props: CanvasProps) {
   const shown = exporting ? NOTHING : selection
   const selected = new Set(shown.elements)
   const layer = useAnnotationLayer({ annotations, onAnnotationSelect, exporting, preview })
+  const delta = useDeltaLayer(deltaMarks, exporting)
+  const marks = { exporting, layer, delta }
   const nodes = graph
-    ? flowNodes({ graph, boxes, editable, connectable, selected, highlighted, exporting, layer, t })
+    ? flowNodes({ graph, boxes, editable, connectable, selected, highlighted, ...marks, t })
     : []
   const pickedLines = new Set(shown.relations)
-  const edges = graph ? flowEdges({ graph, boxes, markers, selected: pickedLines, t }) : []
+  const edges = graph ? flowEdges({ graph, boxes, markers, selected: pickedLines, delta, t }) : []
 
   const flow = useReactFlow()
   const rename = useRename({ canvas, graph, onRename: editable ? onRename : undefined, diagram })
@@ -559,6 +574,7 @@ function SequencePane({
   preview = false,
   annotations,
   onAnnotationSelect,
+  delta,
   fullscreen,
   frame,
   ref,
@@ -621,6 +637,7 @@ function SequencePane({
           {...(select && !preview ? { onSelect: select } : {})}
           annotations={[...layer.marks.values()]}
           onAnnotationSelect={layer.scope.onSelect}
+          {...(exporting ? {} : { delta })}
           fit={preview}
         />
         {fullscreen && (
@@ -685,6 +702,8 @@ export {
   type UmlContextActions,
   type UmlContextPart,
   type UmlContextTarget,
+  type UmlDeltaChange,
+  type UmlDeltaMark,
   UmlDiagram,
   type UmlDiagramHandle,
   type UmlDiagramProps,

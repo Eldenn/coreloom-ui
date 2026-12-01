@@ -3087,6 +3087,19 @@ export const de: Messages = {
     show: (name, what) => `Befunde zu ${name}: ${what}`,
     described: (label, what) => `${label}. Befund: ${what}`,
   },
+  diagramDelta: {
+    change: {
+      added: 'Hinzugefügt',
+      removed: 'Entfernt',
+      changed: 'Geändert',
+      moved: 'Verschoben',
+      rewired: 'Neu verbunden',
+    },
+    described: (label, change) => `${label}. ${change}`,
+    step: (change) => `${change}: `,
+    participants: 'Geänderte Teilnehmer',
+    participant: (name, change) => `${name}: ${change}`,
+  },
   findingCard: {
     severity: { low: 'Niedrig', medium: 'Mittel', high: 'Hoch' },
     severityLabel: (level) => `Schweregrad: ${level}`,

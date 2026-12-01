@@ -86,6 +86,87 @@ export const stateText = `stateDiagram-v2
   Rejected --> [*]
   note right of Draft : Only the author sees it`
 
+/** Two versions of a small class diagram, to show what changed between them. */
+export const classBeforeText = `classDiagram
+  class Customer {
+    +String email
+  }
+  class Order {
+    +total() Money
+  }
+  class Payment {
+    +Money amount
+  }
+  class Invoice {
+    +String number
+  }
+  Customer --> Order : places
+  Order --> Payment : paid by
+  Order --> Invoice`
+
+export const classAfterText = `classDiagram
+  class Customer {
+    +String email
+  }
+  class Order {
+    +total() Money
+    +cancel() void
+  }
+  class Payment {
+    +Money amount
+  }
+  class Refund {
+    +String reason
+  }
+  Customer --> Order : places
+  Customer --> Payment : pays
+  Payment <|-- Refund`
+
+/** Two versions of a review workflow: Archived moves into Published, a rejection gets its state. */
+export const stateBeforeText = `stateDiagram-v2
+  [*] --> Draft
+  Draft --> Review : submit
+  Review --> Published : approve
+  Review --> Draft : rework
+  state Published {
+    [*] --> Live
+  }
+  Published --> Archived : after a year
+  Draft --> Withdrawn : withdraw`
+
+export const stateAfterText = `stateDiagram-v2
+  [*] --> Draft
+  Draft --> Review : submit
+  Review --> Published : approve
+  Review --> Rejected : reject
+  state Published {
+    [*] --> Live
+    Live --> Archived : after a year
+  }
+  Rejected --> [*]`
+
+/** Two versions of a checkout: the web app now goes through a payment service. */
+export const sequenceBeforeText = `sequenceDiagram
+  actor U as Shopper
+  participant W as Web app
+  participant API
+  U->>W: Pay
+  W->>API: POST /pay
+  API-->>W: Paid
+  W-->>U: Receipt`
+
+export const sequenceAfterText = `sequenceDiagram
+  actor U as Shopper
+  participant W as Web app
+  participant API
+  participant P as Payments
+  U->>W: Pay
+  W->>API: POST /orders/42/pay
+  API->>P: Charge card
+  P-->>API: 201 Created
+  API-->>W: Paid
+  Note over W,API: Idempotency key on every retry`
+
 /** A composite state whose two regions (`--`) run side by side. */
 export const regionsText = `stateDiagram-v2
   [*] --> Active
