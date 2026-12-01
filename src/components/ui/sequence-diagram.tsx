@@ -21,6 +21,7 @@ import {
   sequenceMenu,
   type UmlContextActions,
 } from '@/components/ui/uml-diagram-context'
+import { SequenceMarkers } from '@/components/ui/uml-diagram-markers'
 import { type Messages, useCoreloomI18n } from '@/lib/i18n'
 import type { SequenceArrow, SequenceDiagram, SequenceStep } from '@/lib/uml'
 import {
@@ -353,49 +354,6 @@ function Item({
   }
 }
 
-function Markers({ prefix }: { prefix: string }) {
-  return (
-    <defs>
-      <marker
-        id={`${prefix}-filled`}
-        viewBox="0 0 10 10"
-        refX={10}
-        refY={5}
-        markerWidth={10}
-        markerHeight={10}
-        markerUnits="userSpaceOnUse"
-        orient="auto"
-      >
-        <path d="M0 0 L10 5 L0 10 Z" fill="var(--diagram-edge)" />
-      </marker>
-      <marker
-        id={`${prefix}-open`}
-        viewBox="0 0 10 10"
-        refX={10}
-        refY={5}
-        markerWidth={10}
-        markerHeight={10}
-        markerUnits="userSpaceOnUse"
-        orient="auto"
-      >
-        <path d="M0 0 L10 5 L0 10" fill="none" stroke="var(--diagram-edge)" strokeWidth={1.25} />
-      </marker>
-      <marker
-        id={`${prefix}-cross`}
-        viewBox="0 0 10 10"
-        refX={5}
-        refY={5}
-        markerWidth={10}
-        markerHeight={10}
-        markerUnits="userSpaceOnUse"
-        orient="auto"
-      >
-        <path d="M1 1 L9 9 M9 1 L1 9" fill="none" stroke="var(--diagram-edge)" strokeWidth={1.5} />
-      </marker>
-    </defs>
-  )
-}
-
 /** The steps in words, for screen readers. */
 function StepList({
   steps,
@@ -511,7 +469,7 @@ function SequenceSvg({
           }
         : {})}
     >
-      <Markers prefix={markers} />
+      <SequenceMarkers prefix={markers} />
       {layout.columns.map((c) => (
         <line
           key={c.id}

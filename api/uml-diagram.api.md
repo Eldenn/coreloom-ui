@@ -167,6 +167,8 @@ PortNode.*: @xyflow/system
 ```ts
 function DiagramMarkers
 DiagramMarkers.prefix: string
+function SequenceMarkers
+SequenceMarkers.prefix: string
 ```
 
 ## src/components/ui/uml-diagram-flow.ts
@@ -236,10 +238,13 @@ AnnotationLayer.t.show: (name: string, what: string) => string
 AnnotationLayer.t.described: (label: string, what: string) => string
 function annotationMap(annotations: readonly UmlAnnotation[] | undefined) => ReadonlyMap<string, UmlAnnotation>
 function annotationText(annotation: UmlAnnotation, t: AnnotationText) => string
+const BADGE_LOOK: 'h-6 min-w-6 gap-1 px-1.5 py-0 shadow-sm ring-2 ring-background'
+const BADGE_SPOT: 'absolute z-10 rounded-pill bg-card'
 function SequenceAnnotations
 SequenceAnnotations.layout: SequenceLayout
 SequenceAnnotations.annotations: ReadonlyMap<string, UmlAnnotation>
 SequenceAnnotations.top?: number | undefined
+function sequenceSpots(layout: SequenceLayout, top: number) => Map<string, { x: number; y: number; name: string; }>
 type UmlAnnotation = {}
 UmlAnnotation.element: string
 UmlAnnotation.status: UmlAnnotationStatus
@@ -247,6 +252,7 @@ UmlAnnotation.count?: number | undefined
 UmlAnnotation.label?: string | undefined
 type UmlAnnotationStatus = 'error' | 'warning' | 'ok' | 'unknown'
 function useAnnotationLayer({ annotations, onAnnotationSelect, exporting, preview, }: { annotations: readonly UmlAnnotation[] | undefined; onAnnotationSelect: ((element: string) => void) | undefined; exporting: boolean; preview: boolean; }) => AnnotationLayer
+function useBadgeScale(origin: 'top right' | 'top left') => React.CSSProperties | undefined
 function withAnnotation<P extends AnnotatedProps>(Shape: React.ComponentType<P>) => (props: P) => React.JSX.Element
 ```
 
