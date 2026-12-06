@@ -81,6 +81,22 @@ test('API keys: create shows the secret once, revoke asks first', async ({ page 
   await expect(page.getByText('GitHub Actions')).toHaveCount(0)
 })
 
+test('API keys: an exclusive scope starts unticked and is given alone', async ({ page }) => {
+  await open(page, 'blocks-developer-settings--api-keys-list')
+  await page.getByRole('button', { name: 'Create key' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Create an API key' })
+  const secrets = dialog.getByRole('checkbox', { name: 'Secrets' })
+  const read = dialog.getByRole('checkbox', { name: 'Read' })
+  await expect(read).toBeChecked()
+  await expect(secrets).not.toBeChecked()
+  await secrets.click()
+  await expect(secrets).toBeChecked()
+  await expect(read).not.toBeChecked()
+  await expect(dialog.getByRole('checkbox', { name: 'Deploy' })).not.toBeChecked()
+  await read.click()
+  await expect(secrets).not.toBeChecked()
+})
+
 test('webhooks: https only, failed filter, redeliver, details toggle', async ({ page }) => {
   await open(page, 'blocks-developer-settings--webhooks-list')
   const deliveries = page.getByRole('list', {

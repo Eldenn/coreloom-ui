@@ -35,6 +35,13 @@ const scopes: ApiKeyScope[] = [
   { value: 'read', label: 'Read', description: 'Projects, deployments and logs.' },
   { value: 'deploy', label: 'Deploy', description: 'Start and cancel deployments.' },
   { value: 'admin', label: 'Admin', description: 'Members, billing and settings.' },
+  // Given alone: a key that reads the environment's secrets must not deploy too.
+  {
+    value: 'secrets',
+    label: 'Secrets',
+    description: 'Reads secret values, nothing else.',
+    exclusive: true,
+  },
 ]
 
 const initialKeys: ApiKey[] = [
