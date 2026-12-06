@@ -31,4 +31,5 @@ type ApiKeyScope = {}
 ApiKeyScope.value: string
 ApiKeyScope.label: string
 ApiKeyScope.description?: string | undefined
+ApiKeyScope.exclusive?: boolean | undefined
 ```
