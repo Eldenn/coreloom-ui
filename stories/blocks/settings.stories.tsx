@@ -109,3 +109,30 @@ export const ProjectSettings: Story = {
     )
   },
 }
+
+const counted = [
+  { id: 'rules', label: 'Rules', count: 12 },
+  { id: 'roles', label: 'Roles', count: 3 },
+  { id: 'tools', label: 'Tools', count: 0 },
+  { id: 'settings', label: 'Settings' },
+]
+
+/** Under a page that has its own title: `title={null}` leaves the heading out, and each section
+ *  says how many things it holds. */
+export const UnderAPageTitle: Story = {
+  args: { nav: counted, active: 'settings', title: null, description: undefined },
+  render: function Render(args) {
+    const [active, setActive] = React.useState(args.active)
+    return (
+      <div className="mx-auto max-w-[960px] p-6">
+        <SettingsLayout {...args} active={active} onNavigate={setActive}>
+          <SettingsSection title="Notifications" description="Applied as soon as you switch them.">
+            <SettingsRow label="Weekly digest" htmlFor="n3">
+              <Switch id="n3" />
+            </SettingsRow>
+          </SettingsSection>
+        </SettingsLayout>
+      </div>
+    )
+  },
+}
