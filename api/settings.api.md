@@ -18,6 +18,7 @@ SettingsNavItem.id: string
 SettingsNavItem.label: string
 SettingsNavItem.icon?: IconLike | undefined
 SettingsNavItem.href?: string | undefined
+SettingsNavItem.count?: number | undefined
 ```
 
 ## src/components/settings-section.tsx
