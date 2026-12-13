@@ -34,6 +34,7 @@ import {
   withDelta,
 } from '@/components/ui/uml-diagram-delta'
 import { DiagramMarkers } from '@/components/ui/uml-diagram-markers'
+import { withLinked } from '@/components/ui/uml-diagram-model'
 import {
   ActorNode,
   DecisionNode,
@@ -58,6 +59,8 @@ interface NodeData extends Record<string, unknown> {
   connectable?: boolean
   annotation?: UmlAnnotation | undefined
   delta?: UmlDeltaChange | undefined
+  /** Linked to the app's model: it carries the mark. */
+  linked?: boolean | undefined
   /** A frame with concurrent regions: the dashed lines between them. */
   regions?: RegionLines
 }
@@ -492,17 +495,22 @@ function UmlEdge({ source, target, data, selected }: EdgeProps<DiagramFlowEdge>)
   )
 }
 
-// Every shape carries its annotation's badge and its change, when it has them.
+/** A shape with its marks: an annotation's badge, its change, and its link to the app's model. */
+function marked<P extends NodeProps<Node<NodeData>>>(Shape: React.ComponentType<P>) {
+  return withLinked(withDelta(withAnnotation(Shape)))
+}
+
+// Every shape carries its annotation's badge, its change and its link mark, when it has them.
 const NODE_TYPES = {
-  box: withDelta(withAnnotation(BoxNode)),
-  pseudo: withDelta(withAnnotation(PseudoNode)),
-  frame: withDelta(withAnnotation(FrameNode)),
-  actor: withDelta(withAnnotation(ActorNode)),
-  ellipse: withDelta(withAnnotation(EllipseNode)),
-  decision: withDelta(withAnnotation(DecisionNode)),
-  lollipop: withDelta(withAnnotation(LollipopNode)),
-  port: withDelta(withAnnotation(PortNode)),
-  folder: withDelta(withAnnotation(FolderNode)),
+  box: marked(BoxNode),
+  pseudo: marked(PseudoNode),
+  frame: marked(FrameNode),
+  actor: marked(ActorNode),
+  ellipse: marked(EllipseNode),
+  decision: marked(DecisionNode),
+  lollipop: marked(LollipopNode),
+  port: marked(PortNode),
+  folder: marked(FolderNode),
 }
 const EDGE_TYPES = { uml: UmlEdge }
 

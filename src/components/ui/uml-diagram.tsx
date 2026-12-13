@@ -7,6 +7,8 @@
 // editable it can also select an area, align the selected boxes, rename in place and take
 // elements dropped from a toolbar; its `ref` turns the drawing into an SVG or PNG image. The
 // controls can show it full screen; `preview` draws a still thumbnail with one accessible name.
+// Elements linked to a model the app shares between views carry a mark, and their menu and a
+// double click hand back Open sheet, Remove from view and the opening of a C4 system or container.
 import '@xyflow/react/dist/base.css'
 
 import {
@@ -24,7 +26,6 @@ import * as React from 'react'
 
 import { SequenceDiagramView } from '@/components/ui/sequence-diagram'
 import {
-  AnnotationContext,
   type UmlAnnotation,
   type UmlAnnotationStatus,
   useAnnotationLayer,
@@ -44,6 +45,7 @@ import {
   useDeltaLayer,
 } from '@/components/ui/uml-diagram-delta'
 import { flowEdges, flowNodes, movedLayout, nextSelection } from '@/components/ui/uml-diagram-flow'
+import { MarksScope, modelCanvas, UML_MODEL_DRAG_TYPE } from '@/components/ui/uml-diagram-model'
 import {
   type DiagramFlowEdge,
   type DiagramFlowNode,
@@ -142,6 +144,35 @@ interface UmlDiagramProps {
    * member's place in its list (attributes, then methods).
    */
   onMemberDelete?: (element: string, index: number) => void
+  /**
+   * Ids of the elements that belong to a model the app shares between views (a project's C4
+   * model, say): each gets a small mark on its bottom right corner, with a tooltip, and its
+   * accessible name ends with “In the shared model”. Ids the diagram doesn't have are skipped.
+   * Not drawn in a sequence diagram.
+   */
+  linked?: readonly string[]
+  /**
+   * The context menu's Open sheet on a linked element, and its mark becomes a button doing the
+   * same: hands the element's id back (the app shows the element's sheet).
+   */
+  onSheetOpen?: (id: string) => void
+  /**
+   * With `editable`, the context menu's Remove from view on a linked element, in Delete's place:
+   * the app removes it from this diagram and keeps it in its model.
+   */
+  onRemoveFromView?: (id: string) => void
+  /**
+   * A double click on a C4 software system or container, or the context menu's Open detailed
+   * view on one: the app opens what's inside (its lower-level view). A double click no longer
+   * renames those; F2 and the menu's Rename still do.
+   */
+  onElementOpen?: (id: string) => void
+  /**
+   * With `editable`, an element of the app's model dragged with the `UML_MODEL_DRAG_TYPE` data
+   * (its id) and dropped on the canvas; gets the id and where it was dropped, in diagram
+   * coordinates.
+   */
+  onModelElementDrop?: (id: string, position: UmlPoint) => void
   /** `toImage` draws the diagram as it shows now into an SVG or PNG data URL (`{ light: true }`: in the light theme). */
   ref?: React.Ref<UmlDiagramHandle>
   className?: string
@@ -457,7 +488,7 @@ function DiagramCanvas(props: CanvasProps) {
   const selected = new Set(shown.elements)
   const layer = useAnnotationLayer({ annotations, onAnnotationSelect, exporting, preview })
   const delta = useDeltaLayer(deltaMarks, exporting)
-  const marks = { exporting, layer, delta }
+  const marks = { exporting, layer, delta, linked: props.linked }
   const nodes = graph
     ? flowNodes({ graph, boxes, editable, connectable, selected, highlighted, ...marks, t })
     : []
@@ -478,9 +509,12 @@ function DiagramCanvas(props: CanvasProps) {
   const ariaLabelConfig = a11yConfig(t, editable, Boolean(onRename))
   const naming = canvasNaming(preview, label ?? t.kinds[diagram.kind], diagram.title)
   const menu = canvasMenu({ ...props, graph, rename, selection, select: change.select, messages })
+  const renames = editable && Boolean(onRename)
+  const model = modelCanvas({ ...props, diagram, preview, rename: rename.start, renames })
+  const drops = dropHandlers(onElementDrop, flow.screenToFlowPosition, props.onModelElementDrop)
 
   return (
-    <AnnotationContext value={layer.scope}>
+    <MarksScope annotations={layer.scope} model={model.scope}>
       <DiagramContextMenu {...menu}>
         <ReactFlow<DiagramFlowNode, DiagramFlowEdge>
           ref={canvas}
@@ -493,11 +527,9 @@ function DiagramCanvas(props: CanvasProps) {
           onEdgesChange={change.onEdgesChange}
           onConnect={change.connect}
           onBeforeDelete={change.remove}
-          onNodeDoubleClick={(_, node) => {
-            rename.start(node.id)
-          }}
+          onNodeDoubleClick={model.onNodeDoubleClick}
           onKeyDown={rename.onKeyDown}
-          {...(editable ? dropHandlers(onElementDrop, flow.screenToFlowPosition) : {})}
+          {...(editable ? drops : {})}
           nodesDraggable={editable}
           nodesConnectable={connectable}
           connectionMode={ConnectionMode.Loose}
@@ -506,7 +538,7 @@ function DiagramCanvas(props: CanvasProps) {
           elementsSelectable
           selectionOnDrag={selecting}
           panOnDrag={!selecting}
-          zoomOnDoubleClick={!(editable && onRename)}
+          zoomOnDoubleClick={model.zoomOnDoubleClick}
           deleteKeyCode={onDelete ? ['Delete', 'Backspace'] : null}
           // A selected frame must stay behind what it holds.
           elevateNodesOnSelect={false}
@@ -550,7 +582,7 @@ function DiagramCanvas(props: CanvasProps) {
           {t.empty}
         </p>
       )}
-    </AnnotationContext>
+    </MarksScope>
   )
 }
 
@@ -697,6 +729,7 @@ function UmlDiagram(props: UmlDiagramProps) {
 
 export {
   type DiagramContextAction,
+  UML_MODEL_DRAG_TYPE,
   type UmlAnnotation,
   type UmlAnnotationStatus,
   type UmlContextActions,

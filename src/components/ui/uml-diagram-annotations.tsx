@@ -136,7 +136,9 @@ const BADGE_SPOT = 'absolute z-10 rounded-pill bg-card'
  * A badge on a canvas node keeps its size at every zoom, so it stays readable and easy to press on
  * a zoomed-out diagram; on a thumbnail it shrinks with the drawing.
  */
-function useBadgeScale(origin: 'top right' | 'bottom right'): React.CSSProperties | undefined {
+function useBadgeScale(
+  origin: 'top right' | 'bottom right' | 'top left',
+): React.CSSProperties | undefined {
   const zoom = useStore((s) => s.transform[2])
   const { preview = false } = React.use(AnnotationContext)
   return preview ? undefined : { transform: `scale(${String(1 / zoom)})`, transformOrigin: origin }
