@@ -2992,6 +2992,15 @@ export const es: Messages = {
     },
     rename: (name) => `Renombrar ${name}`,
     renameHint: 'F2 o un doble clic lo renombra.',
+    model: {
+      mark: 'En el modelo compartido: otras vistas también lo muestran.',
+      markOpen: 'En el modelo compartido. Abre su ficha.',
+      described: (label) => `${label}. En el modelo compartido`,
+      openSheetOf: (name) => `Abrir la ficha de ${name}`,
+      openSheet: 'Abrir la ficha',
+      openView: 'Abrir la vista detallada',
+      removeFromView: 'Quitar de la vista',
+    },
     a11y: {
       node: 'Pulsa Intro o Espacio para seleccionarlo; las flechas lo mueven.',
       readOnlyNode: 'Tab pasa al siguiente elemento.',
@@ -3283,6 +3292,24 @@ export const es: Messages = {
     downloadPng: 'Imagen PNG',
     downloadPdf: 'PDF (imprimir)…',
     imageFailed: 'No se pudo crear la imagen.',
+    model: {
+      label: 'Elementos del modelo',
+      search: 'Buscar en el modelo',
+      kind: 'Tipo',
+      allKinds: 'Todos los tipos',
+      withRelations: 'Añadir también sus relaciones con los elementos de la vista',
+      add: (name) => `Añadir ${name} a la vista`,
+      inView: 'En la vista',
+      inViewOf: (name) => `${name}: en la vista`,
+      hint: 'Arrastra un elemento al dibujo, o usa su botón +.',
+      empty: 'Todavía no hay elementos en el modelo.',
+      noMatch: (query) => `Ningún elemento coincide con «${query}».`,
+      added: (name, relations) => {
+        if (relations === 0) return `${name} añadido a la vista`
+        return `${name} añadido a la vista con ${relations === 1 ? '1 relación' : `${relations} relaciones`}`
+      },
+      removed: (name) => `${name} quitado de la vista; sigue en el modelo`,
+    },
     problems: (n) => {
       if (n === 0) return 'Sin problemas'
       return n === 1 ? '1 problema' : `${n} problemas`

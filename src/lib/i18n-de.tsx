@@ -3016,6 +3016,15 @@ export const de: Messages = {
     },
     rename: (name) => `${name} umbenennen`,
     renameHint: 'F2 oder ein Doppelklick benennt es um.',
+    model: {
+      mark: 'Im gemeinsamen Modell: Andere Ansichten zeigen es auch.',
+      markOpen: 'Im gemeinsamen Modell. Öffne seinen Steckbrief.',
+      described: (label) => `${label}. Im gemeinsamen Modell`,
+      openSheetOf: (name) => `Steckbrief von ${name} öffnen`,
+      openSheet: 'Steckbrief öffnen',
+      openView: 'Detailansicht öffnen',
+      removeFromView: 'Aus der Ansicht entfernen',
+    },
     a11y: {
       node: 'Mit Eingabe oder Leertaste auswählen; die Pfeiltasten verschieben es.',
       readOnlyNode: 'Tab springt zum nächsten Element.',
@@ -3307,6 +3316,24 @@ export const de: Messages = {
     downloadPng: 'PNG-Bild',
     downloadPdf: 'PDF (drucken)…',
     imageFailed: 'Das Bild konnte nicht erstellt werden.',
+    model: {
+      label: 'Modellelemente',
+      search: 'Im Modell suchen',
+      kind: 'Typ',
+      allKinds: 'Alle Typen',
+      withRelations: 'Auch seine Beziehungen zu den Elementen der Ansicht hinzufügen',
+      add: (name) => `${name} zur Ansicht hinzufügen`,
+      inView: 'In der Ansicht',
+      inViewOf: (name) => `${name}: in der Ansicht`,
+      hint: 'Zieh ein Element auf die Zeichnung oder nutze seinen Knopf +.',
+      empty: 'Noch keine Elemente im Modell.',
+      noMatch: (query) => `Kein Element passt zu „${query}“.`,
+      added: (name, relations) => {
+        if (relations === 0) return `${name} zur Ansicht hinzugefügt`
+        return `${name} mit ${relations === 1 ? '1 Beziehung' : `${relations} Beziehungen`} zur Ansicht hinzugefügt`
+      },
+      removed: (name) => `${name} aus der Ansicht entfernt; es bleibt im Modell`,
+    },
     problems: (n) => {
       if (n === 0) return 'Keine Probleme'
       return n === 1 ? '1 Problem' : `${n} Probleme`

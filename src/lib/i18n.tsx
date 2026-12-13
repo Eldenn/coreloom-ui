@@ -2947,6 +2947,15 @@ const en = {
     },
     rename: (name: string) => `Rename ${name}`,
     renameHint: 'F2 or a double click renames it.',
+    model: {
+      mark: 'In the shared model: other views show it too.',
+      markOpen: 'In the shared model. Open its sheet.',
+      described: (label: string) => `${label}. In the shared model`,
+      openSheetOf: (name: string) => `Open the sheet of ${name}`,
+      openSheet: 'Open sheet',
+      openView: 'Open detailed view',
+      removeFromView: 'Remove from view',
+    },
     a11y: {
       node: 'Press Enter or Space to select it; arrow keys move it.',
       readOnlyNode: 'Tab moves to the next element.',
@@ -3237,6 +3246,24 @@ const en = {
     downloadPng: 'PNG image',
     downloadPdf: 'PDF (print)…',
     imageFailed: 'The image couldn’t be made.',
+    model: {
+      label: 'Model elements',
+      search: 'Search the model',
+      kind: 'Kind',
+      allKinds: 'All kinds',
+      withRelations: 'Also add its relations to the elements in the view',
+      add: (name: string) => `Add ${name} to the view`,
+      inView: 'In view',
+      inViewOf: (name: string) => `${name}: in view`,
+      hint: 'Drag an element onto the drawing, or use its + button.',
+      empty: 'No elements in the model yet.',
+      noMatch: (query: string) => `No element matches “${query}”.`,
+      added: (name: string, relations: number) => {
+        if (relations === 0) return `${name} added to the view`
+        return `${name} added to the view with ${relations === 1 ? '1 relation' : `${relations} relations`}`
+      },
+      removed: (name: string) => `${name} removed from the view; it stays in the model`,
+    },
     problems: (n: number) => {
       if (n === 0) return 'No problems'
       return n === 1 ? '1 problem' : `${n} problems`
@@ -6474,6 +6501,15 @@ const fr: Messages = {
     },
     rename: (name) => `Renommer ${name}`,
     renameHint: 'F2 ou un double clic le renomme.',
+    model: {
+      mark: 'Dans le modèle partagé : d’autres vues le montrent aussi.',
+      markOpen: 'Dans le modèle partagé. Ouvrir sa fiche.',
+      described: (label) => `${label}. Dans le modèle partagé`,
+      openSheetOf: (name) => `Ouvrir la fiche de ${name}`,
+      openSheet: 'Ouvrir la fiche',
+      openView: 'Ouvrir la vue détaillée',
+      removeFromView: 'Retirer de la vue',
+    },
     a11y: {
       node: 'Entrée ou Espace pour le sélectionner ; les flèches le déplacent.',
       readOnlyNode: 'Tab passe à l’élément suivant.',
@@ -6764,6 +6800,24 @@ const fr: Messages = {
     downloadPng: 'Image PNG',
     downloadPdf: 'PDF (imprimer)…',
     imageFailed: 'L’image n’a pas pu être créée.',
+    model: {
+      label: 'Éléments du modèle',
+      search: 'Chercher dans le modèle',
+      kind: 'Type',
+      allKinds: 'Tous les types',
+      withRelations: 'Ajouter aussi ses relations aux éléments de la vue',
+      add: (name) => `Ajouter ${name} à la vue`,
+      inView: 'Dans la vue',
+      inViewOf: (name) => `${name} : dans la vue`,
+      hint: 'Glissez un élément sur le dessin, ou utilisez son bouton +.',
+      empty: 'Aucun élément dans le modèle pour l’instant.',
+      noMatch: (query) => `Aucun élément ne correspond à « ${query} ».`,
+      added: (name, relations) => {
+        if (relations === 0) return `${name} ajouté à la vue`
+        return `${name} ajouté à la vue avec ${relations === 1 ? '1 relation' : `${relations} relations`}`
+      },
+      removed: (name) => `${name} retiré de la vue ; il reste dans le modèle`,
+    },
     problems: (n) => {
       if (n === 0) return 'Aucun problème'
       return n === 1 ? '1 problème' : `${n} problèmes`
