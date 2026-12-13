@@ -233,7 +233,7 @@ function LeafText({ data }: { data: CodeGraphNodeData }) {
         {visible.node.label}
       </span>
       <span aria-hidden className="flex min-w-0 items-center gap-1.5 text-[11.5px] leading-4">
-        <span className="truncate text-muted-foreground">
+        <span className="truncate text-fg-secondary">
           {visible.group && !visible.expanded ? t.holds(visible.hidden) : data.kindLabel}
         </span>
         {status ? (

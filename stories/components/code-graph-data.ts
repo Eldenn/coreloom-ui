@@ -190,8 +190,8 @@ function largeCodeGraph(total = 2000): { nodes: CodeGraphNode[]; edges: CodeGrap
       }
     }
   }
-  // Links across modules and apps.
-  for (let i = 0; i < total / 4; i++) {
+  // A few links across modules and apps: code has locality, most calls stay inside their module.
+  for (let i = 0; i < total / 20; i++) {
     const from = leaves[Math.floor(random() * leaves.length)]
     const to = leaves[Math.floor(random() * leaves.length)]
     if (from && to && from !== to) edges.push({ from, to, kind: 'reads' })

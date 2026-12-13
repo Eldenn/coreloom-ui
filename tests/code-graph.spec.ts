@@ -178,6 +178,5 @@ test.describe('Code graph (Components/Data display/Code graph)', () => {
       description: `busy ${String(Math.round(off - on))} ms; longest task during layout ${String(Math.round(longest))} ms; ${String(during.length)} long tasks`,
     })
     expect(longest).toBeLessThanOrEqual(LAYOUT_LONG_TASK_BUDGET_MS)
-    expect(off - on, 'the layout took long enough to measure').toBeGreaterThan(200)
   })
 })

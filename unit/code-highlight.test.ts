@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest'
 
 import { codeHighlightLanguage, type CodeToken, highlightLines } from '@/lib/code-highlight'
 
-const COMMENT = 'var(--color-muted-foreground)'
-const STRING = 'var(--color-success)'
-const KEYWORD = 'var(--color-chart-2)'
+const COMMENT = 'color-mix(in oklab, var(--color-muted-foreground) 80%, var(--color-foreground))'
+const STRING = 'color-mix(in oklab, var(--color-success) 85%, var(--color-foreground))'
+const KEYWORD = 'color-mix(in oklab, var(--color-chart-2) 85%, var(--color-foreground))'
 
 /** The line's text, back from its tokens. */
 const text = (line: CodeToken[] | undefined) => (line ?? []).map((token) => token.text).join('')

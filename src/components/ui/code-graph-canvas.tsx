@@ -39,6 +39,14 @@ const TONE_COLOUR: Record<CodeGraphTone, string> = {
 const EDGE_Z = 50
 const LEAF_Z = 100
 
+/**
+ * Above this many drawn nodes, only those in view are rendered, and the first view stops zooming
+ * out at LARGE_FIT_ZOOM (the minimap shows the whole graph): a page with thousands of node
+ * buttons gets slow to render, to scroll and for screen readers.
+ */
+const MANY_NODES = 400
+const LARGE_FIT_ZOOM = 0.35
+
 function flowNodes(
   graph: VisibleGraph,
   boxes: ReadonlyMap<string, Box>,
@@ -128,16 +136,32 @@ function moveTarget(
   }
 }
 
-/** The node buttons, the one that holds the focus, and a way to move it (the view follows). */
+/**
+ * The node buttons, the one that holds the focus, and a way to move it (the view follows). On a
+ * large graph only the nodes in view are drawn, so a node out of view gets the focus once the view
+ * has moved to it and its button exists.
+ */
 function useNodeFocus(
   canvas: React.RefObject<HTMLDivElement | null>,
   boxes: ReadonlyMap<string, Box>,
+  tabStop: string | undefined,
 ) {
   const flow = useReactFlow()
   const buttons = React.useRef(new Map<string, HTMLButtonElement>())
-  const [focusKey, setFocusKey] = React.useState<string | null>(null)
+  const pending = React.useRef<string | null>(null)
+  const stop = React.useRef(tabStop)
+  // Whether the tab stop's button exists; a boolean, so re-checking it doesn't re-render.
+  const [stopDrawn, setStopDrawn] = React.useState(true)
+  const sync = React.useCallback(() => {
+    queueMicrotask(() => {
+      setStopDrawn(stop.current === undefined || buttons.current.has(stop.current))
+    })
+  }, [])
+  React.useEffect(() => {
+    stop.current = tabStop
+    sync()
+  }, [tabStop, sync])
   const focusNode = (key: string) => {
-    setFocusKey(key)
     const button = buttons.current.get(key)
     const box = boxes.get(key)
     const area = canvas.current?.getBoundingClientRect()
@@ -155,14 +179,66 @@ function useNodeFocus(
         zoom: Math.max(flow.getZoom(), 0.6),
         duration: 0,
       })
-    button?.focus({ preventScroll: true })
+    if (button) button.focus({ preventScroll: true })
+    else pending.current = key
   }
-  const register = (key: string, element: HTMLButtonElement | null) => {
-    if (element) buttons.current.set(key, element)
-    else buttons.current.delete(key)
-  }
-  const buttonOf = React.useCallback((key: string) => buttons.current.get(key), [])
-  return { focusKey, setFocusKey, focusNode, register, buttonOf }
+  const register = React.useCallback(
+    (key: string, element: HTMLButtonElement | null) => {
+      if (element) buttons.current.set(key, element)
+      else buttons.current.delete(key)
+      if (key === stop.current) sync()
+      if (element && pending.current === key) {
+        pending.current = null
+        element.focus({ preventScroll: true })
+      }
+    },
+    [sync],
+  )
+  return { focusNode, register, stopDrawn }
+}
+
+/**
+ * The view and the focus following the graph: `fitTo` (a focus, a search pick) is brought into
+ * view once laid out (a pick may first open the groups around it), without animation under reduced
+ * motion; `focusRequest` (a search pick, a group opened or closed from the keyboard, which redraws
+ * the node) moves the focus to its node.
+ */
+function useFollow(
+  fitTo: readonly string[] | null,
+  focusRequest: { key: string; id: number } | null,
+  boxes: ReadonlyMap<string, Box>,
+  focusNode: (key: string) => void,
+) {
+  const flow = useReactFlow()
+  const fitted = React.useRef<readonly string[] | null>(null)
+  React.useEffect(() => {
+    if (!fitTo?.length || fitted.current === fitTo || !fitTo.every((id) => boxes.has(id))) return
+    fitted.current = fitTo
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    void flow.fitView({
+      nodes: fitTo.map((id) => ({ id })),
+      padding: 0.25,
+      maxZoom: 1,
+      duration: reduce ? 0 : 300,
+    })
+  }, [fitTo, boxes, flow])
+
+  const focusLatest = React.useRef(focusNode)
+  React.useEffect(() => {
+    focusLatest.current = focusNode
+  })
+  const focused = React.useRef(0)
+  React.useEffect(() => {
+    if (!focusRequest || focused.current === focusRequest.id || !boxes.has(focusRequest.key)) return
+    // After the current task: a closing dialog hands the focus back first, then we move it.
+    const timer = window.setTimeout(() => {
+      focused.current = focusRequest.id
+      focusLatest.current(focusRequest.key)
+    }, 0)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [focusRequest, boxes])
 }
 
 function CodeGraphCanvas({
@@ -205,11 +281,12 @@ function CodeGraphCanvas({
   onExpand: (key: string, open: boolean) => void
 }) {
   const t = useCoreloomI18n().messages.codeGraph
-  const flow = useReactFlow()
   const keysId = React.useId()
   const canvas = React.useRef<HTMLDivElement>(null)
-  const { focusKey, setFocusKey, focusNode, register, buttonOf } = useNodeFocus(canvas, boxes)
+  const [focusKey, setFocusKey] = React.useState<string | null>(null)
   const tabStop = focusKey !== null && boxes.has(focusKey) ? focusKey : preferred
+  const { focusNode, register, stopDrawn } = useNodeFocus(canvas, boxes, tabStop)
+  const large = graph.nodes.length > MANY_NODES
 
   const nodes = React.useMemo(
     () => flowNodes(graph, boxes, look, tabStop),
@@ -220,37 +297,15 @@ function CodeGraphCanvas({
     [graph, dim, path, selected],
   )
 
-  // A focus or a search pick brings its nodes into view (without animation under reduced motion),
-  // once they are drawn: a pick may first open the groups around the node.
-  const fitted = React.useRef<readonly string[] | null>(null)
-  React.useEffect(() => {
-    if (!fitTo?.length || fitted.current === fitTo || !fitTo.every((id) => boxes.has(id))) return
-    fitted.current = fitTo
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    void flow.fitView({
-      nodes: fitTo.map((id) => ({ id })),
-      padding: 0.25,
-      maxZoom: 1,
-      duration: reduce ? 0 : 300,
-    })
-  }, [fitTo, boxes, flow, nodes])
+  // A focus or a search pick brings its nodes into view; a focus asked for by the graph lands.
+  useFollow(fitTo, focusRequest, boxes, focusNode)
 
-  // Focus asked for by the graph (after a search pick, or a group opened or closed from the
-  // keyboard, which redraws the node) lands on the node's button once it is drawn.
-  const focused = React.useRef(0)
-  React.useEffect(() => {
-    if (!focusRequest || focused.current === focusRequest.id) return
-    const button = buttonOf(focusRequest.key)
-    if (!button) return
-    // After the current task: a closing dialog hands the focus back first, then we move it.
-    const timer = window.setTimeout(() => {
-      focused.current = focusRequest.id
-      button.focus({ preventScroll: true })
-    }, 0)
-    return () => {
-      window.clearTimeout(timer)
-    }
-  }, [focusRequest, nodes, buttonOf])
+  // Without a drawn tab stop (it is out of view on a large graph), the canvas itself takes the
+  // Tab and hands the focus to that node.
+
+  const onCanvasFocus = (event: React.FocusEvent) => {
+    if (event.target === event.currentTarget && tabStop !== undefined) focusNode(tabStop)
+  }
 
   const onKeyDown = (event: React.KeyboardEvent, key: string) => {
     const target = moveTarget(event.key, key, boxes, order)
@@ -277,7 +332,9 @@ function CodeGraphCanvas({
         role="group"
         aria-label={label}
         aria-describedby={keysId}
-        className="relative min-h-0 bg-inset/40"
+        tabIndex={stopDrawn ? undefined : 0}
+        onFocus={onCanvasFocus}
+        className="relative min-h-0 bg-inset/40 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
         style={{ height }}
       >
         <p id={keysId} hidden>
@@ -293,8 +350,13 @@ function CodeGraphCanvas({
           nodesFocusable={false}
           edgesFocusable={false}
           elementsSelectable={false}
+          onlyRenderVisibleElements={large}
           fitView
-          fitViewOptions={{ padding: 0.12, maxZoom: 1 }}
+          fitViewOptions={{
+            padding: 0.12,
+            maxZoom: 1,
+            minZoom: large ? LARGE_FIT_ZOOM : undefined,
+          }}
           minZoom={0.02}
           zIndexMode="manual"
           maxZoom={2}
