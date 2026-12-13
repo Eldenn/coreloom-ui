@@ -4711,7 +4711,8 @@
         "@coreloom/native-select",
         "@coreloom/textarea",
         "@coreloom/checkbox",
-        "@coreloom/use-controllable-state"
+        "@coreloom/use-controllable-state",
+        "@coreloom/tooltip"
       ],
       "files": [
         {
