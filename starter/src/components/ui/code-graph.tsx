@@ -243,6 +243,17 @@ function useDrawnGraph(
     [index, kindOf],
   )
   const order = React.useMemo(() => drawn.nodes.map((n) => n.key), [drawn])
+  const closed = React.useMemo(
+    () => new Set(drawn.nodes.filter((n) => n.group && !n.expanded).map((n) => n.key)),
+    [drawn],
+  )
+  const mapTone = React.useCallback(
+    (key: string): CodeGraphTone =>
+      statusOf(key)?.tone ??
+      (statusLayer && closed.has(key) ? tones.get(key) : undefined) ??
+      'neutral',
+    [statusOf, statusLayer, closed, tones],
+  )
   return {
     index,
     hiddenKinds,
@@ -259,6 +270,7 @@ function useDrawnGraph(
     statusCounts,
     kindOptions,
     order,
+    mapTone,
   }
 }
 
@@ -356,6 +368,7 @@ function CanvasArea({
         graph={g.layout.graph}
         boxes={g.layout.boxes}
         look={g.look}
+        mapTone={g.mapTone}
         order={g.order}
         preferred={shownSelected ?? g.order[0]}
         path={g.lit.edges}

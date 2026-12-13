@@ -50,7 +50,7 @@ const LARGE_FIT_ZOOM = 0.35
 function flowNodes(
   graph: VisibleGraph,
   boxes: ReadonlyMap<string, Box>,
-  look: (key: string) => NodeLook,
+  mapTone: (key: string) => CodeGraphTone,
   tabStop: string | undefined,
 ): CodeGraphFlowNode[] {
   const out: CodeGraphFlowNode[] = []
@@ -66,7 +66,7 @@ function flowNodes(
       width: box.width,
       height: box.height,
       style: { width: box.width, height: box.height },
-      data: { ...look(visible.key), visible, tabStop: visible.key === tabStop },
+      data: { visible, tabStop: visible.key === tabStop, mapTone: mapTone(visible.key) },
       draggable: false,
       selectable: false,
       focusable: false,
@@ -245,6 +245,7 @@ function CodeGraphCanvas({
   graph,
   boxes,
   look,
+  mapTone,
   order,
   preferred,
   path,
@@ -262,6 +263,8 @@ function CodeGraphCanvas({
   graph: VisibleGraph
   boxes: ReadonlyMap<string, Box>
   look: (key: string) => NodeLook
+  /** A node's colour in the minimap: cheap, it is asked for every node. */
+  mapTone: (key: string) => CodeGraphTone
   /** Drawn keys in reading order. */
   order: readonly string[]
   /** The node that should hold the canvas's tab stop. */
@@ -276,7 +279,7 @@ function CodeGraphCanvas({
   height: number | string
   minimap: boolean
   label: string
-  actions: Omit<CodeGraphActions, 'onKeyDown' | 'onFocus' | 'register'>
+  actions: Omit<CodeGraphActions, 'onKeyDown' | 'onFocus' | 'register' | 'look'>
   onEscape: () => void
   onExpand: (key: string, open: boolean) => void
 }) {
@@ -289,8 +292,8 @@ function CodeGraphCanvas({
   const large = graph.nodes.length > MANY_NODES
 
   const nodes = React.useMemo(
-    () => flowNodes(graph, boxes, look, tabStop),
-    [graph, boxes, look, tabStop],
+    () => flowNodes(graph, boxes, mapTone, tabStop),
+    [graph, boxes, mapTone, tabStop],
   )
   const edges = React.useMemo(
     () => flowEdges(graph, { dim, path, selected }),
@@ -323,7 +326,13 @@ function CodeGraphCanvas({
     else if (event.key === 'Escape') onEscape()
   }
 
-  const context: CodeGraphActions = { ...actions, onKeyDown, onFocus: setFocusKey, register }
+  const context: CodeGraphActions = {
+    ...actions,
+    onKeyDown,
+    onFocus: setFocusKey,
+    register,
+    look,
+  }
 
   return (
     <CodeGraphActionsContext value={context}>
@@ -372,9 +381,7 @@ function CodeGraphCanvas({
               bgColor="var(--color-card)"
               maskColor="color-mix(in oklab, var(--color-background) 72%, transparent)"
               nodeColor={(node) =>
-                node.data.visible.expanded
-                  ? 'transparent'
-                  : TONE_COLOUR[node.data.status?.tone ?? node.data.tone ?? 'neutral']
+                node.data.visible.expanded ? 'transparent' : TONE_COLOUR[node.data.mapTone]
               }
               nodeStrokeColor={(node) =>
                 node.data.visible.expanded ? 'var(--color-border-strong)' : 'transparent'

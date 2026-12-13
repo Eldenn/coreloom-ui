@@ -132,6 +132,7 @@ function CodeGraphCanvas
 CodeGraphCanvas.graph: VisibleGraph
 CodeGraphCanvas.boxes: ReadonlyMap<string, Box>
 CodeGraphCanvas.look: (key: string) => NodeLook
+CodeGraphCanvas.mapTone: (key: string) => CodeGraphTone
 CodeGraphCanvas.order: readonly string[]
 CodeGraphCanvas.preferred: string | undefined
 CodeGraphCanvas.path: ReadonlySet<string>
@@ -144,7 +145,7 @@ CodeGraphCanvas.focusRequest.id: number
 CodeGraphCanvas.height: string | number
 CodeGraphCanvas.minimap: boolean
 CodeGraphCanvas.label: string
-CodeGraphCanvas.actions: Omit<CodeGraphActions, 'onFocus' | 'onKeyDown' | 'register'>
+CodeGraphCanvas.actions: Omit<CodeGraphActions, 'onFocus' | 'onKeyDown' | 'register' | 'look'>
 CodeGraphCanvas.onEscape: () => void
 CodeGraphCanvas.onExpand: (key: string, open: boolean) => void
 type NodeLook = CodeGraphNodeLook
@@ -242,6 +243,7 @@ CodeGraphActions.toggle: (key: string) => void
 CodeGraphActions.onKeyDown: (event: React.KeyboardEvent, key: string) => void
 CodeGraphActions.onFocus: (key: string) => void
 CodeGraphActions.register: (key: string, element: HTMLButtonElement | null) => void
+CodeGraphActions.look: (key: string) => CodeGraphNodeLook
 function CodeGraphActionsContext
 CodeGraphActionsContext.*: react
 type CodeGraphEdgeData = {}
@@ -250,8 +252,12 @@ CodeGraphEdgeData.kinds: readonly string[]
 CodeGraphEdgeData.dimmed: boolean
 CodeGraphEdgeData.onPath: boolean
 CodeGraphEdgeData.highlighted: boolean
+type CodeGraphFlowData = {}
+CodeGraphFlowData.visible: VisibleNode
+CodeGraphFlowData.tabStop: boolean
+CodeGraphFlowData.mapTone: CodeGraphTone
 type CodeGraphFlowEdge = import(".pnpm/@xyflow+system@0.0.83/node_modules/@xyflow/system").EdgeBase<CodeGraphEdgeData, 'merged'> & import("@xyflow/react").EdgeLabelOptions & { style?: React.CSSProperties; className?: string; reconnectable?: boolean | import("@xyflow/react").HandleType; focusable?: boolean; ariaRole?: React.AriaRole; domAttributes?: Omit<React.SVGAttributes<SVGGElement>, 'id' | 'style' | 'className' | 'role' | 'aria-label' | 'dangerouslySetInnerHTML'>; }
-type CodeGraphFlowNode = { id: string; position: import("@xyflow/react").XYPosition; data: CodeGraphNodeData; sourcePosition?: Position; targetPosition?: Position; hidden?: boolean; selected?: boolean; dragging?: boolean; draggable?: boolean; selectable?: boolean; connectable?: boolean; deletable?: boolean; dragHandle?: string; width?: number; height?: number; initialWidth?: number; initialHeight?: number; parentId?: string; zIndex?: number; extent?: 'parent' | import("@xyflow/react").CoordinateExtent | null; expandParent?: boolean; ariaLabel?: string; origin?: import("@xyflow/react").NodeOrigin; handles?: import("@xyflow/react").NodeHandle[]; measured?: { width?: number; height?: number; }; } & { type: 'code' | 'group'; } & { style?: React.CSSProperties; className?: string; resizing?: boolean; focusable?: boolean; ariaRole?: React.AriaRole; domAttributes?: Omit<React.HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role' | 'aria-label' | 'defaultValue' | 'dangerouslySetInnerHTML' | keyof React.DOMAttributes<HTMLDivElement>>; }
+type CodeGraphFlowNode = { id: string; position: import("@xyflow/react").XYPosition; data: CodeGraphFlowData; sourcePosition?: Position; targetPosition?: Position; hidden?: boolean; selected?: boolean; dragging?: boolean; draggable?: boolean; selectable?: boolean; connectable?: boolean; deletable?: boolean; dragHandle?: string; width?: number; height?: number; initialWidth?: number; initialHeight?: number; parentId?: string; zIndex?: number; extent?: 'parent' | import("@xyflow/react").CoordinateExtent | null; expandParent?: boolean; ariaLabel?: string; origin?: import("@xyflow/react").NodeOrigin; handles?: import("@xyflow/react").NodeHandle[]; measured?: { width?: number; height?: number; }; } & { type: 'code' | 'group'; } & { style?: React.CSSProperties; className?: string; resizing?: boolean; focusable?: boolean; ariaRole?: React.AriaRole; domAttributes?: Omit<React.HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role' | 'aria-label' | 'defaultValue' | 'dangerouslySetInnerHTML' | keyof React.DOMAttributes<HTMLDivElement>>; }
 type CodeGraphKind = {}
 CodeGraphKind.label?: string | undefined
 CodeGraphKind.icon?: LucideIcon | undefined
@@ -324,8 +330,8 @@ function ExpandIcon
 ExpandIcon.open: boolean
 ExpandIcon.className?: string | undefined
 const NODE_TYPES: {}
-NODE_TYPES.code: ({ data }: NodeProps<CodeGraphFlowNode>) => React.JSX.Element
-NODE_TYPES.group: ({ data }: NodeProps<CodeGraphFlowNode>) => React.JSX.Element
+NODE_TYPES.code: ({ data: flow }: NodeProps<CodeGraphFlowNode>) => React.JSX.Element
+NODE_TYPES.group: ({ data: flow }: NodeProps<CodeGraphFlowNode>) => React.JSX.Element
 function strokeFor(count: number) => number
 const TONE_NODE: Record<CodeGraphTone, string>
 const TONE_TEXT: Record<CodeGraphTone, string>

@@ -13,6 +13,12 @@ import { openStory } from './stories'
  */
 const LAYOUT_LONG_TASK_BUDGET_MS = 100
 
+/**
+ * CODE_GRAPH_CPU_THROTTLE=4 slows Chromium's CPU fourfold for the 2,000-node check, to see it
+ * behave as on a slower CI runner.
+ */
+const CPU_THROTTLE = Number(process.env.CODE_GRAPH_CPU_THROTTLE ?? 1)
+
 const ID = 'components-data-display-code-graph--'
 const open = (page: Page, story: string) => openStory(page, `${ID}${story}`, 'dark')
 const graph = (page: Page) => page.getByRole('group', { name: 'Code graph' })
@@ -131,11 +137,15 @@ test.describe('Code graph (Components/Data display/Code graph)', () => {
   }) => {
     test.skip(browserName !== 'chromium', 'Long tasks are reported by Chromium only.')
     test.slow()
+    if (CPU_THROTTLE > 1) {
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_THROTTLE })
+    }
     // Long tasks and the moments the graph turns busy and settles, from the first script on.
     await page.addInitScript(() => {
       const w = window as unknown as {
         __tasks: { start: number; end: number }[]
-        __busy: { on?: number; off?: number }
+        __busy: { seen?: number; on?: number; off?: number }
       }
       w.__tasks = []
       w.__busy = {}
@@ -145,8 +155,19 @@ test.describe('Code graph (Components/Data display/Code graph)', () => {
       }).observe({ type: 'longtask', buffered: true })
       new MutationObserver(() => {
         const busy = document.querySelector('[data-slot=code-graph][aria-busy=true]')
-        if (busy && w.__busy.on === undefined) w.__busy.on = performance.now()
-        if (!busy && w.__busy.on !== undefined && w.__busy.off === undefined)
+        // The window opens once the browser has drawn the graph's first frame (its toolbar and
+        // the "Laying out" line): that frame is the mount, which any component pays, not the
+        // layout. A rendering task runs the frame callbacks, then style, layout and paint; the
+        // timer set from it fires in the next task.
+        if (busy && w.__busy.seen === undefined) {
+          w.__busy.seen = performance.now()
+          requestAnimationFrame(() => {
+            setTimeout(() => {
+              w.__busy.on = performance.now()
+            })
+          })
+        }
+        if (!busy && w.__busy.seen !== undefined && w.__busy.off === undefined)
           w.__busy.off = performance.now()
       }).observe(document, { subtree: true, childList: true, attributes: true })
     })
@@ -161,7 +182,7 @@ test.describe('Code graph (Components/Data display/Code graph)', () => {
     const { tasks, busy } = await page.evaluate(() => {
       const w = window as unknown as {
         __tasks: { start: number; end: number }[]
-        __busy: { on?: number; off?: number }
+        __busy: { seen?: number; on?: number; off?: number }
       }
       return { tasks: w.__tasks, busy: w.__busy }
     })
@@ -169,8 +190,8 @@ test.describe('Code graph (Components/Data display/Code graph)', () => {
     expect(busy.off).toBeDefined()
     const on = busy.on ?? 0
     const off = busy.off ?? 0
-    // Tasks that ran while the worker worked: after the graph turned busy, ended before the commit
-    // that draws the result (that last task renders the nodes; it is not the layout).
+    // Tasks that ran while the worker worked: after the graph's first frame, ended before the
+    // commit that draws the result (that last task renders the nodes; it is not the layout).
     const during = tasks.filter((t) => t.start >= on && t.end < off)
     const longest = Math.max(0, ...during.map((t) => t.end - t.start))
     test.info().annotations.push({

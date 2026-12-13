@@ -110,9 +110,21 @@ interface CodeGraphNodeLook {
 }
 
 /** What a node needs to draw itself; the handlers come from the context. */
-interface CodeGraphNodeData extends CodeGraphNodeLook, Record<string, unknown> {
+interface CodeGraphNodeData extends CodeGraphNodeLook {
   visible: VisibleNode
   tabStop: boolean
+}
+
+/**
+ * What React Flow holds for each node: only what is cheap to compute for thousands of them. The
+ * rest of the look (the accessible name above all) is computed when a node is drawn, and on a
+ * large graph only the nodes in view are.
+ */
+interface CodeGraphFlowData extends Record<string, unknown> {
+  visible: VisibleNode
+  tabStop: boolean
+  /** The node's colour in the minimap. */
+  mapTone: CodeGraphTone
 }
 
 interface CodeGraphEdgeData extends Record<string, unknown> {
@@ -123,7 +135,7 @@ interface CodeGraphEdgeData extends Record<string, unknown> {
   highlighted: boolean
 }
 
-type CodeGraphFlowNode = Node<CodeGraphNodeData, 'code' | 'group'>
+type CodeGraphFlowNode = Node<CodeGraphFlowData, 'code' | 'group'>
 type CodeGraphFlowEdge = FlowEdge<CodeGraphEdgeData, 'merged'>
 
 interface CodeGraphActions {
@@ -133,6 +145,8 @@ interface CodeGraphActions {
   onKeyDown: (event: React.KeyboardEvent, key: string) => void
   onFocus: (key: string) => void
   register: (key: string, element: HTMLButtonElement | null) => void
+  /** How a node looks, computed when it is drawn. */
+  look: (key: string) => CodeGraphNodeLook
 }
 
 const CodeGraphActionsContext = React.createContext<CodeGraphActions | null>(null)
@@ -141,6 +155,12 @@ function useActions(): CodeGraphActions {
   const actions = React.use(CodeGraphActionsContext)
   if (!actions) throw new Error('CodeGraph parts must sit inside a CodeGraph.')
   return actions
+}
+
+/** A drawn node's whole look: React Flow's data and the look from the context. */
+function useNodeData(flow: CodeGraphFlowData): CodeGraphNodeData {
+  const { look } = useActions()
+  return { ...look(flow.visible.key), visible: flow.visible, tabStop: flow.tabStop }
 }
 
 /** The worst tone among `tones`, or undefined when there are none. */
@@ -246,7 +266,8 @@ function LeafText({ data }: { data: CodeGraphNodeData }) {
   )
 }
 
-function CodeGraphLeaf({ data }: NodeProps<CodeGraphFlowNode>) {
+function CodeGraphLeaf({ data: flow }: NodeProps<CodeGraphFlowNode>) {
+  const data = useNodeData(flow)
   const { visible, icon: Icon } = data
   // An opaque base under the tinted surface: links pass behind nodes, never through them.
   return (
@@ -278,7 +299,8 @@ function CodeGraphLeaf({ data }: NodeProps<CodeGraphFlowNode>) {
   )
 }
 
-function CodeGraphGroup({ data }: NodeProps<CodeGraphFlowNode>) {
+function CodeGraphGroup({ data: flow }: NodeProps<CodeGraphFlowNode>) {
+  const data = useNodeData(flow)
   const t = useCoreloomI18n().messages.codeGraph
   const actions = useActions()
   const { visible, icon: Icon, status } = data
@@ -396,6 +418,7 @@ export {
   type CodeGraphActions,
   CodeGraphActionsContext,
   type CodeGraphEdgeData,
+  type CodeGraphFlowData,
   type CodeGraphFlowEdge,
   type CodeGraphFlowNode,
   type CodeGraphKind,

@@ -127,7 +127,11 @@ function useCodeGraphLayout<G extends LayoutGraph>(
         if (!live) return
         const positions = positionsOf(boxes)
         last.current = { ...last.current, ...positions }
-        setState({ status: 'ready', graph, boxes })
+        // A transition: React renders the laid-out graph in slices, between which the page still
+        // answers clicks and keys (a large graph's render would otherwise be one long task).
+        React.startTransition(() => {
+          setState({ status: 'ready', graph, boxes })
+        })
         report.current?.(positions)
       },
       () => undefined,

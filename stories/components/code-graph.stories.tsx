@@ -168,11 +168,23 @@ export const KeptPositions: Story = {
 
 /** 2,000 nodes, every module open, laid out in the worker while the page stays responsive. */
 export const TwoThousandNodes: Story = {
+  // The graph goes through the render function, not args, and the docs snippet is written out:
+  // Storybook copies args to its Controls panel and prints the rendered props as JSX after each
+  // render, which on 2,000 nodes is a long task of Storybook's own, not CodeGraph's.
+  render: (args) => <CodeGraph {...args} nodes={large.nodes} edges={large.edges} />,
   args: {
-    nodes: large.nodes,
-    edges: large.edges,
+    nodes: [],
+    edges: [],
     statuses: shopStatuses,
     defaultExpanded: largeOpen,
     height: 640,
+  },
+  parameters: {
+    controls: { exclude: ['nodes', 'edges', 'defaultExpanded'] },
+    docs: {
+      source: {
+        code: '<CodeGraph nodes={nodes} edges={edges} statuses={statuses} defaultExpanded={groups} height={640} />',
+      },
+    },
   },
 }
