@@ -169,6 +169,8 @@ function useDiagramEditing({
       step('redo')
     },
     add,
+    /** A change made elsewhere (the model palette): written, kept for Undo, said, selected. */
+    apply,
     ...editCommands(input, lastType, setLastType),
     ...stepCommands(input),
     ...clipboardCommands(input, clip, setClip, setNotice),

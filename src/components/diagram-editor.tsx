@@ -9,7 +9,9 @@
 // panel (a sequence diagram's steps too), undo. Each change is made on the model and the text is
 // written again. Elements can be dragged; their positions travel in the text (the JSON's layout, a comment line in Mermaid and PlantUML). Switch formats,
 // start from a template, copy, or download the text or an SVG or PNG image. Everything happens in
-// the browser: the app keeps the text.
+// the browser: the app keeps the text. Given the app's shared model (a project's C4 model), it
+// marks linked elements, hands back Open sheet, Remove from view and a double click that opens a
+// lower-level view, and lists the model's elements in a palette to drop into the view.
 import * as React from 'react'
 
 import { Drawing } from '@/components/diagram-drawing'
@@ -22,6 +24,12 @@ import {
   ProblemList,
 } from '@/components/diagram-file-tools'
 import { sniffFormat, useFileImport } from '@/components/diagram-import'
+import {
+  type DiagramModelAddition,
+  type DiagramModelElement,
+  type DiagramModelRelation,
+  modelWiring,
+} from '@/components/diagram-model'
 import { CodeEditor, type CodeEditorDiagnostic } from '@/components/ui/code-editor'
 import type {
   UmlAnnotation,
@@ -101,6 +109,37 @@ interface DiagramEditorProps {
    * Duplicate, Delete, while the text can be changed). Without it, no menu.
    */
   contextActions?: UmlContextActions
+  /**
+   * Ids of the drawing's elements that belong to a model the app shares between views (a
+   * project's C4 model): each gets a small mark, with a tooltip, and its accessible name says so.
+   */
+  linked?: readonly string[]
+  /**
+   * The context menu's Open sheet on a linked element (its mark becomes a button too): hands the
+   * element's id back, and the app shows its sheet.
+   */
+  onSheetOpen?: (id: string) => void
+  /**
+   * While the text can be changed, the context menu's Remove from view on a linked element, in
+   * Delete's place: the editor removes it from the text (one undo step), then calls this so the
+   * app knows; its model keeps the element.
+   */
+  onRemoveFromView?: (id: string) => void
+  /**
+   * A double click on a C4 software system or container, or the context menu's Open detailed
+   * view: the app opens what's inside (its lower-level view). F2 still renames them.
+   */
+  onElementOpen?: (id: string) => void
+  /** The app's breadcrumb (where this view sits among the others), above the top bar. */
+  breadcrumb?: React.ReactNode
+  /**
+   * The elements of the app's model, listed in a Model elements palette beside a C4 drawing: each
+   * can be dragged onto it or added with its button, with its relations to the elements already
+   * there when asked. Elements the view shows say so. Without it, no palette.
+   */
+  modelElements?: readonly DiagramModelElement[]
+  /** After the palette added an element to the text: its id and the relations drawn with it. */
+  onModelElementAdd?: (added: DiagramModelAddition) => void
   className?: string
 }
 
@@ -478,6 +517,15 @@ function TextPane({
   )
 }
 
+/** The app's breadcrumb, on its own row above the top bar. */
+function BreadcrumbSlot({ children }: { children: React.ReactNode }) {
+  return (
+    <div data-slot="diagram-editor-breadcrumb" className="min-w-0 border-b border-border px-3 py-2">
+      {children}
+    </div>
+  )
+}
+
 function DiagramEditor({
   onDiagramChange,
   templates = DIAGRAM_TEMPLATES,
@@ -572,6 +620,7 @@ function DiagramEditor({
   const { copied, copy } = useCopy(exported)
   const notice = failed ? t.imageFailed : [editing.notice, imports.notice].find(Boolean)
   const panes = paneHeight(height)
+  const model = modelWiring({ diagram, apply: editing.apply, t: t.model }, owned)
 
   return (
     <section
@@ -583,6 +632,7 @@ function DiagramEditor({
       )}
       style={panes.style}
     >
+      {owned.breadcrumb !== undefined && <BreadcrumbSlot>{owned.breadcrumb}</BreadcrumbSlot>}
       <FileTools
         t={t}
         format={format}
@@ -635,6 +685,7 @@ function DiagramEditor({
               ...(onAnnotationSelect ? { onAnnotationSelect } : {}),
             }}
             contextActions={contextActions}
+            model={model}
           />
         )}
       </div>
@@ -649,6 +700,9 @@ export {
   type DiagramEditorProps,
   type DiagramEditorView,
   type DiagramFormat,
+  type DiagramModelAddition,
+  type DiagramModelElement,
+  type DiagramModelRelation,
   parseDiagram,
   writeDiagram,
 }
