@@ -1,0 +1,55 @@
+// Coreloom UI — code token styles. The colour of each kind of code token (keyword, string,
+// comment…), shared by CodeEditor and HighlightedCodeViewer so code reads the same in both.
+// Colours come from the tokens, so code follows the theme (and an app's own accent) with no second
+// palette to maintain. The chart blues and pinks are pulled towards the text colour so they keep a
+// 4.5:1 contrast on the code background in both themes.
+import { type Tag, tags } from '@lezer/highlight'
+
+/** One rule: the Lezer tags it applies to and the CSS it sets (camelCase, as React and CodeMirror take it). */
+interface CodeTokenStyle {
+  tag: Tag | readonly Tag[]
+  color?: string
+  fontStyle?: string
+  fontWeight?: string
+  textDecoration?: string
+}
+
+const CODE_TOKEN_STYLES: readonly CodeTokenStyle[] = [
+  {
+    tag: [tags.keyword, tags.controlKeyword, tags.moduleKeyword, tags.operatorKeyword, tags.self],
+    color: 'var(--color-chart-2)',
+  },
+  { tag: [tags.string, tags.special(tags.string), tags.regexp], color: 'var(--color-success)' },
+  { tag: [tags.number, tags.bool, tags.null, tags.atom, tags.unit], color: 'var(--color-warning)' },
+  {
+    tag: [tags.comment, tags.lineComment, tags.blockComment, tags.docComment],
+    color: 'var(--color-muted-foreground)',
+    fontStyle: 'italic',
+  },
+  {
+    tag: [
+      tags.function(tags.variableName),
+      tags.function(tags.propertyName),
+      tags.function(tags.definition(tags.variableName)),
+    ],
+    color: 'var(--color-info)',
+  },
+  {
+    tag: [tags.typeName, tags.className, tags.namespace, tags.standard(tags.tagName)],
+    color: 'color-mix(in oklab, var(--color-chart-4) 72%, var(--color-foreground))',
+  },
+  {
+    tag: [tags.tagName, tags.angleBracket],
+    color: 'color-mix(in oklab, var(--color-chart-5) 72%, var(--color-foreground))',
+  },
+  { tag: [tags.attributeName, tags.propertyName], color: 'var(--color-fg-secondary)' },
+  { tag: [tags.heading], color: 'var(--color-primary-text)', fontWeight: '600' },
+  { tag: tags.strong, fontWeight: '600' },
+  { tag: tags.emphasis, fontStyle: 'italic' },
+  { tag: tags.strikethrough, textDecoration: 'line-through' },
+  { tag: [tags.link, tags.url], color: 'var(--color-info)', textDecoration: 'underline' },
+  { tag: [tags.meta, tags.processingInstruction], color: 'var(--color-muted-foreground)' },
+  { tag: tags.invalid, color: 'var(--color-destructive)' },
+]
+
+export { CODE_TOKEN_STYLES, type CodeTokenStyle }

@@ -123,6 +123,7 @@ const COMPONENTS = [
   'TreeView',
   'CodeEditor',
   'CodeViewer',
+  'HighlightedCodeViewer',
   'AnsiOutput',
   'Terminal',
   'LogViewer',

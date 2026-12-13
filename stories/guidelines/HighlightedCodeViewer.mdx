@@ -1,0 +1,15 @@
+import { Canvas, Markdown, Meta } from '@storybook/addon-docs/blocks'
+import * as Stories from '../components/highlighted-code-viewer.stories'
+import guide from './HighlightedCodeViewer.md?raw'
+
+<Meta title="Guidelines/Data display/Highlighted code viewer" />
+
+<Markdown>{guide}</Markdown>
+
+## Examples
+
+<Canvas of={Stories.Default} />
+
+<Canvas of={Stories.Languages} />
+
+<Canvas of={Stories.UnknownLanguage} />
