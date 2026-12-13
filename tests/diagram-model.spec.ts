@@ -254,6 +254,23 @@ test.describe('Shared model in the editor (Blocks/Diagrams/Diagram editor)', () 
     await expect(page.getByText('This element can’t be added to this view.')).toBeVisible()
     await expect(said(page)).not.toContainText('Added')
   })
+
+  test('a pasted box doesn’t take a model key: it gets a free id and isn’t linked', async ({
+    page,
+  }) => {
+    await open(page, EDITOR)
+    const api = box(page, /^Container: API/)
+    await api.focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ControlOrMeta+c')
+    await page.keyboard.press('Delete')
+    await expect(api).toHaveCount(0)
+    await canvas(page).focus()
+    await page.keyboard.press('ControlOrMeta+v')
+    // `api` is reserved (a key of the model): the copy is `api2`, so it isn't marked as linked.
+    await expect(api).toHaveAccessibleName('Container: API, Go')
+    await expect(palette(page).getByRole('button', { name: 'Add API to the view' })).toBeVisible()
+  })
 })
 
 /** A point on the screen in diagram coordinates, from the canvas's pan and zoom now. */

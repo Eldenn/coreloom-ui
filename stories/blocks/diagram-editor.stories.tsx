@@ -310,6 +310,7 @@ function SharedModelEditor(props: Partial<React.ComponentProps<typeof DiagramEdi
         }}
         linked={linked}
         modelElements={bankingModel}
+        reservedIds={bankingModel.map((e) => e.id)}
         onModelElementAdd={(added) => {
           setSaid(`Added ${added.element} with ${String(added.relations.length)} relations`)
         }}
