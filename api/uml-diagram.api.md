@@ -11,6 +11,7 @@ DiagramContextAction.icon?: React.ReactNode
 DiagramContextAction.destructive?: boolean | undefined
 DiagramContextAction.disabled?: boolean | undefined
 DiagramContextAction.onSelect: () => void
+const UML_MODEL_DRAG_TYPE: 'application/x-coreloom-model-element'
 type UmlAnnotation = {}
 UmlAnnotation.element: string
 UmlAnnotation.status: UmlAnnotationStatus
@@ -43,6 +44,11 @@ UmlDiagram.delta?: readonly UmlDeltaMark[] | undefined
 UmlDiagram.contextActions?: UmlContextActions | undefined
 UmlDiagram.onDuplicate?: ((selection: UmlSelection) => void) | undefined
 UmlDiagram.onMemberDelete?: ((element: string, index: number) => void) | undefined
+UmlDiagram.linked?: readonly string[] | undefined
+UmlDiagram.onSheetOpen?: ((id: string) => void) | undefined
+UmlDiagram.onRemoveFromView?: ((id: string) => void) | undefined
+UmlDiagram.onElementOpen?: ((id: string) => void) | undefined
+UmlDiagram.onModelElementDrop?: ((id: string, position: UmlPoint) => void) | undefined
 UmlDiagram.ref?: React.Ref<UmlDiagramHandle> | undefined
 UmlDiagram.className?: string | undefined
 type UmlDiagramHandle = {}
@@ -68,6 +74,11 @@ UmlDiagramProps.delta?: readonly UmlDeltaMark[] | undefined
 UmlDiagramProps.contextActions?: UmlContextActions | undefined
 UmlDiagramProps.onDuplicate?: ((selection: UmlSelection) => void) | undefined
 UmlDiagramProps.onMemberDelete?: ((element: string, index: number) => void) | undefined
+UmlDiagramProps.linked?: readonly string[] | undefined
+UmlDiagramProps.onSheetOpen?: ((id: string) => void) | undefined
+UmlDiagramProps.onRemoveFromView?: ((id: string) => void) | undefined
+UmlDiagramProps.onElementOpen?: ((id: string) => void) | undefined
+UmlDiagramProps.onModelElementDrop?: ((id: string, position: UmlPoint) => void) | undefined
 UmlDiagramProps.ref?: React.Ref<UmlDiagramHandle> | undefined
 UmlDiagramProps.className?: string | undefined
 ```
@@ -179,7 +190,7 @@ SequenceMarkers.prefix: string
 
 ```ts
 function flowEdges(input: { graph: DiagramGraph; boxes: Map<string, LayoutBox>; markers: string; selected: ReadonlySet<number>; delta?: DeltaLayer; t: DiagramText; }) => DiagramFlowEdge[]
-function flowNodes(input: { graph: DiagramGraph; boxes: Map<string, LayoutBox>; editable: boolean; connectable: boolean; selected: ReadonlySet<string>; highlighted?: readonly string[] | undefined; exporting?: boolean; layer?: AnnotationLayer; delta?: DeltaLayer; t: DiagramText; }) => DiagramFlowNode[]
+function flowNodes(input: { graph: DiagramGraph; boxes: Map<string, LayoutBox>; editable: boolean; connectable: boolean; selected: ReadonlySet<string>; highlighted?: readonly string[] | undefined; exporting?: boolean; layer?: AnnotationLayer; delta?: DeltaLayer; linked?: readonly string[] | undefined; t: DiagramText; }) => DiagramFlowNode[]
 function movedLayout(changes: NodeChange<DiagramFlowNode>[], current: UmlLayout) => UmlLayout | null
 function nextSelection(current: UmlSelection, changes: (NodeChange<DiagramFlowNode> | EdgeChange<DiagramFlowEdge>)[], kind: 'elements' | 'relations') => UmlSelection | null
 ```
@@ -196,7 +207,7 @@ CanvasControls.selecting: boolean
 CanvasControls.onSelecting: (on: boolean) => void
 CanvasControls.onArrange: () => void
 CanvasControls.fullscreen: Fullscreen | null
-function dropHandlers(onDrop: ((type: string, position: UmlPoint) => void) | undefined, toFlow: (p: UmlPoint) => UmlPoint) => { onDragOver?: undefined; onDrop?: undefined; } | { onDragOver: (event: React.DragEvent) => void; onDrop: (event: React.DragEvent) => void; }
+function dropHandlers(onDrop: ((type: string, position: UmlPoint) => void) | undefined, toFlow: (p: UmlPoint) => UmlPoint, onModelDrop?: (id: string, position: UmlPoint) => void) => { onDragOver?: undefined; onDrop?: undefined; } | { onDragOver: (event: React.DragEvent) => void; onDrop: (event: React.DragEvent) => void; }
 type Fullscreen = {}
 Fullscreen.supported: boolean
 Fullscreen.active: boolean
@@ -256,7 +267,7 @@ UmlAnnotation.count?: number | undefined
 UmlAnnotation.label?: string | undefined
 type UmlAnnotationStatus = 'error' | 'warning' | 'ok' | 'unknown'
 function useAnnotationLayer({ annotations, onAnnotationSelect, exporting, preview, }: { annotations: readonly UmlAnnotation[] | undefined; onAnnotationSelect: ((element: string) => void) | undefined; exporting: boolean; preview: boolean; }) => AnnotationLayer
-function useBadgeScale(origin: 'top right' | 'bottom right') => React.CSSProperties | undefined
+function useBadgeScale(origin: 'top right' | 'bottom right' | 'top left') => React.CSSProperties | undefined
 function withAnnotation<P extends AnnotatedProps>(Shape: React.ComponentType<P>) => (props: P) => React.JSX.Element
 ```
 
@@ -314,6 +325,28 @@ type UmlDeltaChange = 'added' | 'removed' | 'changed' | 'moved' | 'rewired'
 type UmlDeltaMark = { element: string; change: UmlDeltaChange; } | { relation: number; change: UmlDeltaChange; }
 function useDeltaLayer(delta: readonly UmlDeltaMark[] | undefined, exporting: boolean) => DeltaLayer
 function withDelta<P extends ChangedProps>(Shape: React.ComponentType<P>) => (props: P) => React.JSX.Element
+```
+
+## src/components/ui/uml-diagram-model.tsx
+
+```ts
+function LinkedMark
+LinkedMark.name: string
+LinkedMark.id: string
+LinkedMark.className?: string | undefined
+LinkedMark.style?: React.CSSProperties | undefined
+function MarksScope
+MarksScope.annotations: AnnotationScope
+MarksScope.model: ModelScope
+MarksScope.children: React.ReactNode
+function modelCanvas(input: { diagram: UmlSpec; preview: boolean; onSheetOpen?: ((id: string) => void) | undefined; onElementOpen?: ((id: string) => void) | undefined; rename: (id: string) => void; renames: boolean; }) => { scope: { onSheetOpen: ((id: string) => void) | undefined; }; onNodeDoubleClick: (_: unknown, node: { id: string; }) => void; zoomOnDoubleClick: boolean; }
+function ModelContext
+ModelContext.*: react
+type ModelScope = {}
+ModelScope.onSheetOpen: ((id: string) => void) | undefined
+function opensView(diagram: UmlSpec, id: string) => boolean
+const UML_MODEL_DRAG_TYPE: 'application/x-coreloom-model-element'
+function withLinked<P extends LinkedProps>(Shape: React.ComponentType<P>) => (props: P) => React.JSX.Element
 ```
 
 ## src/components/ui/sequence-diagram.tsx
