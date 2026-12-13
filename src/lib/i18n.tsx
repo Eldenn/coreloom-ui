@@ -3263,6 +3263,9 @@ const en = {
         return `${name} added to the view with ${relations === 1 ? '1 relation' : `${relations} relations`}`
       },
       removed: (name: string) => `${name} removed from the view; it stays in the model`,
+      alreadyInView: (name: string) => `${name} is already in the view`,
+      cannotAdd: 'This element can’t be added to this view.',
+      locked: 'Fix the problems in the text to add elements.',
     },
     problems: (n: number) => {
       if (n === 0) return 'No problems'
@@ -6817,6 +6820,9 @@ const fr: Messages = {
         return `${name} ajouté à la vue avec ${relations === 1 ? '1 relation' : `${relations} relations`}`
       },
       removed: (name) => `${name} retiré de la vue ; il reste dans le modèle`,
+      alreadyInView: (name) => `${name} est déjà dans la vue`,
+      cannotAdd: 'Cet élément ne peut pas être ajouté à cette vue.',
+      locked: 'Corrigez les problèmes du texte pour ajouter des éléments.',
     },
     problems: (n) => {
       if (n === 0) return 'Aucun problème'

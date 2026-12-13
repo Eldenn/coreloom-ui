@@ -3309,6 +3309,9 @@ export const es: Messages = {
         return `${name} añadido a la vista con ${relations === 1 ? '1 relación' : `${relations} relaciones`}`
       },
       removed: (name) => `${name} quitado de la vista; sigue en el modelo`,
+      alreadyInView: (name) => `${name} ya está en la vista`,
+      cannotAdd: 'Este elemento no se puede añadir a esta vista.',
+      locked: 'Corrige los problemas del texto para añadir elementos.',
     },
     problems: (n) => {
       if (n === 0) return 'Sin problemas'

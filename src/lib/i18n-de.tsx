@@ -3333,6 +3333,9 @@ export const de: Messages = {
         return `${name} mit ${relations === 1 ? '1 Beziehung' : `${relations} Beziehungen`} zur Ansicht hinzugefügt`
       },
       removed: (name) => `${name} aus der Ansicht entfernt; es bleibt im Modell`,
+      alreadyInView: (name) => `${name} ist schon in der Ansicht`,
+      cannotAdd: 'Dieses Element kann dieser Ansicht nicht hinzugefügt werden.',
+      locked: 'Behebe die Probleme im Text, um Elemente hinzuzufügen.',
     },
     problems: (n) => {
       if (n === 0) return 'Keine Probleme'
