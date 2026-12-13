@@ -4921,6 +4921,10 @@
         {
           "path": "src/components/diagram-workspace-menu.tsx",
           "type": "registry:component"
+        },
+        {
+          "path": "src/components/diagram-workspace-model.ts",
+          "type": "registry:component"
         }
       ],
       "meta": {
