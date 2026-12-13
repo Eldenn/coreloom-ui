@@ -3308,7 +3308,7 @@
       "name": "uml-diagram",
       "type": "registry:ui",
       "title": "UmlDiagram",
-      "description": "Software diagrams from the UML model: class, state, ER, C4, use case, activity, deployment, component and package on a React Flow canvas laid out automatically (UML markers, crow's feet, frames, multiplicities; zoom, fit; with `editable`, draggable, and selection, box selection, align and distribute, drag-to-connect, Delete, F2 or double-click rename and drops from a toolbar for apps that edit the model), sequence diagrams as an SVG with the steps as a list for screen readers; SVG and PNG images through a ref.",
+      "description": "Software diagrams from the UML model: class, state, ER, C4, use case, activity, deployment, component and package on a React Flow canvas laid out automatically (UML markers, crow's feet, frames, multiplicities; zoom, fit; with `editable`, draggable, and selection, box selection, align and distribute, drag-to-connect, Delete, F2 or double-click rename and drops from a toolbar for apps that edit the model), marks on elements linked to a model the app shares between views with Open sheet, Remove from view and a double click that opens a C4 system or container, sequence diagrams as an SVG with the steps as a list for screen readers; SVG and PNG images through a ref.",
       "dependencies": ["@xyflow/react@^12", "html-to-image@^1.11", "lucide-react@^1"],
       "registryDependencies": [
         "@coreloom/theme",
@@ -3319,7 +3319,8 @@
         "@coreloom/button",
         "@coreloom/context-menu",
         "@coreloom/input",
-        "@coreloom/toolbar"
+        "@coreloom/toolbar",
+        "@coreloom/tooltip"
       ],
       "files": [
         {
@@ -3360,6 +3361,10 @@
         },
         {
           "path": "src/components/ui/uml-diagram-delta.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "src/components/ui/uml-diagram-model.tsx",
           "type": "registry:ui"
         },
         {
@@ -4687,7 +4692,7 @@
       "name": "diagram-editor",
       "type": "registry:block",
       "title": "Diagram editor",
-      "description": "Software diagrams as text: Mermaid, PlantUML (class, sequence, state, ER, C4, use case, activity, deployment, component, package) or UML JSON beside the drawing, with drawing tools (add or drag elements, connect, delete, copy, paste, duplicate, layout direction, undo, redo) and a properties panel (class members line by line, sequence participants, messages, notes, activations and blocks) that change the model and rewrite the text; problems marked on their line, draggable elements whose positions go in the JSON, format switch, templates, copy, and download as text, SVG or PNG.",
+      "description": "Software diagrams as text: Mermaid, PlantUML (class, sequence, state, ER, C4, use case, activity, deployment, component, package) or UML JSON beside the drawing, with drawing tools (add or drag elements, connect, delete, copy, paste, duplicate, layout direction, undo, redo) and a properties panel (class members line by line, sequence participants, messages, notes, activations and blocks) that change the model and rewrite the text; a Model elements palette fed by the app (drag or Add, with relations) and linked-element marks for a shared C4 model; problems marked on their line, draggable elements whose positions go in the JSON, format switch, templates, copy, and download as text, SVG or PNG.",
       "categories": ["application"],
       "dependencies": ["lucide-react@^1"],
       "registryDependencies": [
@@ -4751,6 +4756,14 @@
         },
         {
           "path": "src/components/use-diagram-editing.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/diagram-model.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/diagram-model-palette.tsx",
           "type": "registry:component"
         }
       ],
