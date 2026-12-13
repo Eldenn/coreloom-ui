@@ -54,6 +54,7 @@ import {
   NODE_TYPES,
 } from '@/components/ui/uml-diagram-parts'
 import {
+  alignable,
   AlignBar,
   CanvasControls,
   dropHandlers,
@@ -133,8 +134,10 @@ interface UmlDiagramProps {
   /**
    * The app's entries in the menu a right-click, a long press or the context-menu key opens on an
    * element, a member, a relation or a sequence step, after the drawing's own ones (with
-   * `editable`: Rename, Duplicate, Delete, those wired). Without it, or when both lists are
-   * empty, no menu opens and the browser's own stays.
+   * `editable`: Rename, Duplicate, Delete, those wired). Without it, the menu opens only on a C4
+   * diagram for the shared model's entries (`onElementOpen`, or `linked` with `onSheetOpen` or
+   * `onRemoveFromView`); otherwise, or when both lists are empty, no menu opens and the browser's
+   * own stays.
    */
   contextActions?: UmlContextActions
   /** With `editable` and `contextActions`, the menu's Duplicate on an element. */
@@ -146,9 +149,9 @@ interface UmlDiagramProps {
   onMemberDelete?: (element: string, index: number) => void
   /**
    * Ids of the elements that belong to a model the app shares between views (a project's C4
-   * model, say): each gets a small mark on its bottom right corner, with a tooltip, and its
-   * accessible name ends with “In the shared model”. Ids the diagram doesn't have are skipped.
-   * Not drawn in a sequence diagram.
+   * model): in a C4 diagram, each gets a small mark on its bottom right corner, with a tooltip, and
+   * its accessible name ends with “In the shared model”. Ids the diagram doesn't have are skipped.
+   * Other kinds of diagram ignore it, as they ignore the three callbacks below.
    */
   linked?: readonly string[]
   /**
@@ -164,15 +167,21 @@ interface UmlDiagramProps {
   /**
    * A double click on a C4 software system or container, or the context menu's Open detailed
    * view on one: the app opens what's inside (its lower-level view). A double click no longer
-   * renames those; F2 and the menu's Rename still do.
+   * renames those, nor zooms on a C4 diagram; F2 and the menu's Rename still rename.
    */
   onElementOpen?: (id: string) => void
   /**
    * With `editable`, an element of the app's model dragged with the `UML_MODEL_DRAG_TYPE` data
-   * (its id) and dropped on the canvas; gets the id and where it was dropped, in diagram
-   * coordinates.
+   * (its id) and dropped on the canvas; gets the id, where it was dropped in diagram coordinates,
+   * and `origin(frame)`, the top left corner of a frame (a C4 boundary) in the same coordinates:
+   * positions in `layout` are relative to an element's frame, so subtract it for an element that
+   * goes inside one.
    */
-  onModelElementDrop?: (id: string, position: UmlPoint) => void
+  onModelElementDrop?: (
+    id: string,
+    position: UmlPoint,
+    origin: (frame: string) => UmlPoint | null,
+  ) => void
   /** `toImage` draws the diagram as it shows now into an SVG or PNG data URL (`{ light: true }`: in the light theme). */
   ref?: React.Ref<UmlDiagramHandle>
   className?: string
@@ -223,23 +232,6 @@ function nextFrames(): Promise<void> {
     })
   })
 }
-
-/** The boxes to align: the selected ones that share the first one's frame. */
-function alignable(
-  ids: readonly string[],
-  boxes: Map<string, LayoutBox>,
-  graph: DiagramGraph | null,
-) {
-  const parentOf = new Map(graph?.nodes.map((n) => [n.id, n.parent]) ?? [])
-  const first = ids.find((id) => boxes.has(id))
-  if (first === undefined) return []
-  const frame = parentOf.get(first)
-  return ids.flatMap((id) => {
-    const box = boxes.get(id)
-    return box && parentOf.get(id) === frame ? [{ id, ...box }] : []
-  })
-}
-
 /** Positions: those dragged here win over the diagram's own until it hands new ones back. */
 function usePositions(layout: UmlLayout | undefined, graph: DiagramGraph | null) {
   const [dragged, setDragged] = React.useState<UmlLayout | null>(null)
@@ -488,15 +480,28 @@ function DiagramCanvas(props: CanvasProps) {
   const selected = new Set(shown.elements)
   const layer = useAnnotationLayer({ annotations, onAnnotationSelect, exporting, preview })
   const delta = useDeltaLayer(deltaMarks, exporting)
-  const marks = { exporting, layer, delta, linked: props.linked }
+  const flow = useReactFlow()
+  const renames = editable && Boolean(onRename)
+  const rename = useRename({ canvas, graph, onRename: editable ? onRename : undefined, diagram })
+  const positionOf = (id: string) => {
+    const at = flow.getInternalNode(id)?.internals.positionAbsolute
+    return at ? { x: Math.round(at.x), y: Math.round(at.y) } : null
+  }
+  const model = modelCanvas({
+    ...props,
+    diagram,
+    preview,
+    rename: rename.start,
+    renames,
+    positionOf,
+  })
+  const marks = { exporting, layer, delta, linked: model.linked }
   const nodes = graph
     ? flowNodes({ graph, boxes, editable, connectable, selected, highlighted, ...marks, t })
     : []
   const pickedLines = new Set(shown.relations)
   const edges = graph ? flowEdges({ graph, boxes, markers, selected: pickedLines, delta, t }) : []
 
-  const flow = useReactFlow()
-  const rename = useRename({ canvas, graph, onRename: editable ? onRename : undefined, diagram })
   useCanvasImage({ ref, canvas, setExporting })
   useFitView(canvas, nodes.map((n) => n.id).join('\u0000'), refit)
   useViewAcrossFullscreen(fullscreen)
@@ -509,9 +514,7 @@ function DiagramCanvas(props: CanvasProps) {
   const ariaLabelConfig = a11yConfig(t, editable, Boolean(onRename))
   const naming = canvasNaming(preview, label ?? t.kinds[diagram.kind], diagram.title)
   const menu = canvasMenu({ ...props, graph, rename, selection, select: change.select, messages })
-  const renames = editable && Boolean(onRename)
-  const model = modelCanvas({ ...props, diagram, preview, rename: rename.start, renames })
-  const drops = dropHandlers(onElementDrop, flow.screenToFlowPosition, props.onModelElementDrop)
+  const drops = dropHandlers(onElementDrop, flow.screenToFlowPosition, model.onDrop)
 
   return (
     <MarksScope annotations={layer.scope} model={model.scope}>

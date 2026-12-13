@@ -40,6 +40,7 @@ import type { UmlPoint, UmlSpec } from '@/lib/uml'
 import { ALIGNMENTS, canAlign, type UmlAlignment } from '@/lib/uml-arrange'
 import { UML_DRAG_TYPE } from '@/lib/uml-edit'
 import type { DiagramGraph } from '@/lib/uml-graph'
+import type { LayoutBox } from '@/lib/uml-layout'
 import { cn } from '@/lib/utils'
 
 /**
@@ -470,7 +471,24 @@ function useViewAcrossFullscreen(fullscreen: Fullscreen | null) {
   }, [active, flow])
 }
 
+/** The boxes to align: the selected ones that share the first one's frame. */
+function alignable(
+  ids: readonly string[],
+  boxes: Map<string, LayoutBox>,
+  graph: DiagramGraph | null,
+) {
+  const parentOf = new Map(graph?.nodes.map((n) => [n.id, n.parent]) ?? [])
+  const first = ids.find((id) => boxes.has(id))
+  if (first === undefined) return []
+  const frame = parentOf.get(first)
+  return ids.flatMap((id) => {
+    const box = boxes.get(id)
+    return box && parentOf.get(id) === frame ? [{ id, ...box }] : []
+  })
+}
+
 export {
+  alignable,
   AlignBar,
   CanvasControls,
   dropHandlers,

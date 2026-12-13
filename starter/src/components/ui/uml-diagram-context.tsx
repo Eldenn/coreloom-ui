@@ -271,6 +271,8 @@ function drawingMenu(
   const selection = input.selection ?? NOTHING
   const edits: DrawingEdits = { ...input, rename: input.onRename && rename }
   const t = messages.diagram.model
+  // The shared model is a C4 matter: other kinds of diagram ignore its props.
+  const model: ModelMenuInput = diagram.kind === 'c4' ? input : {}
   // On one of several selected parts, the menu is about all of them.
   const whole = (part: UmlContextPart): UmlContextTarget => {
     if (selection.elements.length + selection.relations.length < 2) return part
@@ -285,15 +287,15 @@ function drawingMenu(
     }
   }
   return {
-    enabled: !input.preview && (contextActions !== undefined || offersModel(input)),
+    enabled: !input.preview && (contextActions !== undefined || offersModel(model)),
     resolve: (element: Element): UmlContextTarget | null => {
       const part = resolve(element)
       return part && whole(part)
     },
     lists: (target: UmlContextTarget) => ({
       own: [
-        ...openActions(diagram, target, input, t),
-        ...(input.editable ? editActions(diagram, target, { edits, input, messages }) : []),
+        ...openActions(diagram, target, model, t),
+        ...(input.editable ? editActions(diagram, target, { edits, input: model, messages }) : []),
       ],
       app: contextActions?.(target) ?? [],
     }),
