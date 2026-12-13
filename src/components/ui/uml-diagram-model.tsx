@@ -19,7 +19,7 @@ import {
   useBadgeScale,
 } from '@/components/ui/uml-diagram-annotations'
 import { useCoreloomI18n } from '@/lib/i18n'
-import type { UmlSpec } from '@/lib/uml'
+import type { UmlPoint, UmlSpec } from '@/lib/uml'
 import { cn } from '@/lib/utils'
 
 /**
@@ -136,15 +136,26 @@ function withLinked<P extends LinkedProps>(Shape: React.ComponentType<P>) {
 function modelCanvas(input: {
   diagram: UmlSpec
   preview: boolean
+  linked?: readonly string[] | undefined
   onSheetOpen?: ((id: string) => void) | undefined
   onElementOpen?: ((id: string) => void) | undefined
+  onModelElementDrop?:
+    | ((id: string, position: UmlPoint, origin: (frame: string) => UmlPoint | null) => void)
+    | undefined
   /** Opens the name field over an element (the double click's job otherwise). */
   rename: (id: string) => void
   /** A double click renames elements: it doesn't zoom. */
   renames: boolean
+  /** Where a node sits on the drawing, in diagram coordinates (React Flow's absolute position). */
+  positionOf: (id: string) => UmlPoint | null
 }) {
-  const { diagram, preview, onSheetOpen, onElementOpen, rename } = input
+  const { diagram, preview, onModelElementDrop, rename, positionOf } = input
+  // The shared model is a C4 matter: other kinds ignore its props.
+  const c4 = diagram.kind === 'c4'
+  const onSheetOpen = c4 ? input.onSheetOpen : undefined
+  const onElementOpen = c4 ? input.onElementOpen : undefined
   return {
+    linked: c4 ? input.linked : undefined,
     scope: { onSheetOpen: preview ? undefined : onSheetOpen },
     onNodeDoubleClick: (_: unknown, node: { id: string }) => {
       if (onElementOpen && opensView(diagram, node.id)) onElementOpen(node.id)
@@ -152,6 +163,11 @@ function modelCanvas(input: {
     },
     // A double click that renames or opens elements doesn't zoom as well.
     zoomOnDoubleClick: !input.renames && onElementOpen === undefined,
+    onDrop:
+      onModelElementDrop &&
+      ((id: string, position: UmlPoint) => {
+        onModelElementDrop(id, position, positionOf)
+      }),
   }
 }
 
