@@ -48,7 +48,7 @@ UmlDiagram.linked?: readonly string[] | undefined
 UmlDiagram.onSheetOpen?: ((id: string) => void) | undefined
 UmlDiagram.onRemoveFromView?: ((id: string) => void) | undefined
 UmlDiagram.onElementOpen?: ((id: string) => void) | undefined
-UmlDiagram.onModelElementDrop?: ((id: string, position: UmlPoint) => void) | undefined
+UmlDiagram.onModelElementDrop?: ((id: string, position: UmlPoint, origin: (frame: string) => UmlPoint | null) => void) | undefined
 UmlDiagram.ref?: React.Ref<UmlDiagramHandle> | undefined
 UmlDiagram.className?: string | undefined
 type UmlDiagramHandle = {}
@@ -78,7 +78,7 @@ UmlDiagramProps.linked?: readonly string[] | undefined
 UmlDiagramProps.onSheetOpen?: ((id: string) => void) | undefined
 UmlDiagramProps.onRemoveFromView?: ((id: string) => void) | undefined
 UmlDiagramProps.onElementOpen?: ((id: string) => void) | undefined
-UmlDiagramProps.onModelElementDrop?: ((id: string, position: UmlPoint) => void) | undefined
+UmlDiagramProps.onModelElementDrop?: ((id: string, position: UmlPoint, origin: (frame: string) => UmlPoint | null) => void) | undefined
 UmlDiagramProps.ref?: React.Ref<UmlDiagramHandle> | undefined
 UmlDiagramProps.className?: string | undefined
 ```
@@ -198,6 +198,7 @@ function nextSelection(current: UmlSelection, changes: (NodeChange<DiagramFlowNo
 ## src/components/ui/uml-diagram-tools.tsx
 
 ```ts
+function alignable(ids: readonly string[], boxes: Map<string, LayoutBox>, graph: DiagramGraph | null) => { width: number; height: number; x: number; y: number; id: string; }[]
 function AlignBar
 AlignBar.count: number
 AlignBar.onAlign: (how: UmlAlignment) => void
@@ -339,7 +340,7 @@ function MarksScope
 MarksScope.annotations: AnnotationScope
 MarksScope.model: ModelScope
 MarksScope.children: React.ReactNode
-function modelCanvas(input: { diagram: UmlSpec; preview: boolean; onSheetOpen?: ((id: string) => void) | undefined; onElementOpen?: ((id: string) => void) | undefined; rename: (id: string) => void; renames: boolean; }) => { scope: { onSheetOpen: ((id: string) => void) | undefined; }; onNodeDoubleClick: (_: unknown, node: { id: string; }) => void; zoomOnDoubleClick: boolean; }
+function modelCanvas(input: { diagram: UmlSpec; preview: boolean; linked?: readonly string[] | undefined; onSheetOpen?: ((id: string) => void) | undefined; onElementOpen?: ((id: string) => void) | undefined; onModelElementDrop?: ((id: string, position: UmlPoint, origin: (frame: string) => UmlPoint | null) => void) | undefined; rename: (id: string) => void; renames: boolean; positionOf: (id: string) => UmlPoint | null; }) => { linked: readonly string[] | undefined; scope: { onSheetOpen: ((id: string) => void) | undefined; }; onNodeDoubleClick: (_: unknown, node: { id: string; }) => void; zoomOnDoubleClick: boolean; onDrop: ((id: string, position: UmlPoint) => void) | undefined; }
 function ModelContext
 ModelContext.*: react
 type ModelScope = {}
