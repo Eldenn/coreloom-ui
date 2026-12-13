@@ -144,6 +144,14 @@ interface DiagramEditorProps {
   modelElements?: readonly DiagramModelElement[]
   /** After the palette added an element to the text: its id and the relations drawn with it. */
   onModelElementAdd?: (added: DiagramModelAddition) => void
+  /**
+   * Ids an element added with the drawing tools, pasted or duplicated must not take though the
+   * diagram doesn't use them: the keys of the app's shared model, so a box drawn as “Payments”
+   * in this view doesn't silently become the model's `payments`. It takes the next free id
+   * (`payments2`) instead; the app can tell the person that `payments` already exists in the
+   * model. Elements added from the palette keep their key.
+   */
+  reservedIds?: readonly string[]
   className?: string
 }
 
@@ -573,6 +581,7 @@ function DiagramEditor({
     },
     setLayout,
     t: messages.diagramTools,
+    reserved: owned.reservedIds,
   })
 
   const reported = React.useRef<UmlParseResult | null>(null)
@@ -625,8 +634,6 @@ function DiagramEditor({
   const notice = failed ? t.imageFailed : [editing.notice, imports.notice].find(Boolean)
   const panes = paneHeight(height)
   const model = modelWiring({ diagram, editing, t: t.model }, owned)
-  // With onRemoveFromView, Delete and Cut tell the app about the linked elements they take out.
-  const edits = model.removals ? { ...editing, ...model.removals } : editing
 
   return (
     <section
@@ -680,7 +687,8 @@ function DiagramEditor({
             label={drawingLabel}
             locked={result.problems.length > 0}
             readOnly={readOnly}
-            editing={edits}
+            // With onRemoveFromView, Delete and Cut tell the app about the linked elements removed.
+            editing={model.removals ? { ...editing, ...model.removals } : editing}
             directions={keptDirections(diagram, format)}
             notes={keepsNotes(diagram, format)}
             {...(highlighted ? { highlighted } : {})}
