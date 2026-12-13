@@ -1,7 +1,8 @@
 // A C4 view linked to a model the app shares between views: the mark on linked elements, the
 // context menu's Open detailed view, Open sheet and Remove from view (from the keyboard too), a
 // double click that opens a system or a container, the breadcrumb, and the Diagram Editor's Model
-// elements palette (Add from the keyboard, with or without relations, a drag, search and filter).
+// elements palette (Add from the keyboard, with or without relations, a drag, search and filter),
+// and the same props handed through the Diagram Workspace to its open view.
 // Runs on the built Storybook, in the dark theme.
 import { expect, type Page, test } from '@playwright/test'
 
@@ -9,6 +10,7 @@ import { openStory } from './stories'
 
 const ACTIONS = 'components-diagrams-uml-diagram--model-actions'
 const EDITOR = 'blocks-diagrams-diagram-editor--shared-model'
+const WORKSPACE = 'blocks-diagrams-diagram-workspace--shared-model'
 
 const open = (page: Page, id: string) => openStory(page, id, 'dark')
 const canvas = (page: Page) => page.getByRole('application', { name: /C4 diagram/ })
@@ -270,6 +272,58 @@ test.describe('Shared model in the editor (Blocks/Diagrams/Diagram editor)', () 
     // `api` is reserved (a key of the model): the copy is `api2`, so it isn't marked as linked.
     await expect(api).toHaveAccessibleName('Container: API, Go')
     await expect(palette(page).getByRole('button', { name: 'Add API to the view' })).toBeVisible()
+  })
+})
+
+test.describe('Shared model through the workspace (Blocks/Diagrams/Diagram workspace)', () => {
+  test('the open view has its marks, its breadcrumb and the palette', async ({ page }) => {
+    await open(page, WORKSPACE)
+    await expect(box(page, /^Container: API/)).toHaveAccessibleName(
+      'Container: API, Go. In the shared model',
+    )
+    const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' })
+    await expect(crumbs).toContainText('Containers')
+    await expect(palette(page)).toBeVisible()
+  })
+
+  test('the menu’s Open sheet tells the app the element and its view', async ({ page }) => {
+    await open(page, WORKSPACE)
+    await box(page, /^Container: API/).focus()
+    await page.keyboard.press('Shift+F10')
+    await menu(page).getByRole('menuitem', { name: 'Open sheet' }).click()
+    await expect(said(page)).toHaveText('Open the sheet of api (from containers)')
+  })
+
+  test('an element added from the palette is told with its view, and marked once saved back', async ({
+    page,
+  }) => {
+    await open(page, WORKSPACE)
+    await palette(page).getByRole('button', { name: 'Add Database to the view' }).click()
+    await expect(said(page)).toHaveText('Added db to containers with 1 relations')
+    // The app works `linked` out again from the new text it got through onDiagramChange.
+    await expect(box(page, /^Container: Database/)).toHaveAccessibleName(
+      'Container: Database, PostgreSQL, Database. In the shared model',
+    )
+  })
+
+  test('another view gets its own marks and no breadcrumb; a double click opens a system', async ({
+    page,
+  }) => {
+    await open(page, WORKSPACE)
+    await page
+      .getByRole('navigation', { name: 'Views' })
+      .getByRole('button', { name: 'Context', exact: true })
+      .click()
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveCount(0)
+    const banking = box(page, /^Software System: Internet banking/)
+    await expect(banking).toHaveAccessibleName(/In the shared model$/)
+    await banking.getByText('Internet banking', { exact: true }).dblclick()
+    await expect(said(page)).toHaveText('Open the view inside banking (from context)')
+  })
+
+  test('without a shared model the workspace’s editor has no palette', async ({ page }) => {
+    await open(page, 'blocks-diagrams-diagram-workspace--default')
+    await expect(page.getByRole('group', { name: 'Model elements' })).toHaveCount(0)
   })
 })
 
