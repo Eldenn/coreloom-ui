@@ -19,6 +19,15 @@ const LAYOUT_LONG_TASK_BUDGET_MS = 100
  */
 const CPU_THROTTLE = Number(process.env.CODE_GRAPH_CPU_THROTTLE ?? 1)
 
+/**
+ * How long (ms) the 2,000-node story may stay busy once it is on screen. Measured on the built
+ * Storybook in Chromium, from the page's network going idle to the graph dropping aria-busy: about
+ * 1.2 s unthrottled, 4.1 to 6.9 s with the CPU slowed fourfold (which is how CI runners behave) and
+ * 7.2 to 8.1 s slowed sixfold. The shared suites allow 5 s, which is why this story is a load demo
+ * checked only here; 30 s leaves more than three times the slowest of those runs.
+ */
+const LARGE_GRAPH_SETTLE_MS = 30_000
+
 const ID = 'components-data-display-code-graph--'
 const open = (page: Page, story: string) => openStory(page, `${ID}${story}`, 'dark')
 const graph = (page: Page) => page.getByRole('group', { name: 'Code graph' })
@@ -177,7 +186,7 @@ test.describe('Code graph (Components/Data display/Code graph)', () => {
     )
     await expect(page.locator('[data-slot=code-graph]')).toBeVisible()
     await expect(page.locator('[data-slot=code-graph][aria-busy=true]')).toHaveCount(0, {
-      timeout: 30_000,
+      timeout: LARGE_GRAPH_SETTLE_MS,
     })
     const { tasks, busy } = await page.evaluate(() => {
       const w = window as unknown as {

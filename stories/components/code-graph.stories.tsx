@@ -5,12 +5,20 @@ import { CodeGraph, type CodeGraphPositions } from '@/components/ui/code-graph'
 
 import { largeCodeGraph, shopEdges, shopKinds, shopNodes, shopStatuses } from './code-graph-data'
 
+/** Apps and modules of a generated graph: open, every node of it is drawn. */
+function openGroups(graph: ReturnType<typeof largeCodeGraph>) {
+  return [
+    ...new Set(
+      graph.nodes.filter((n) => n.parent === undefined || n.kind === 'domain').map((n) => n.key),
+    ),
+  ]
+}
+
 const large = largeCodeGraph(2000)
-const largeOpen = [
-  ...new Set(
-    large.nodes.filter((n) => n.parent === undefined || n.kind === 'domain').map((n) => n.key),
-  ),
-]
+const largeOpen = openGroups(large)
+// 500 drawn nodes: CodeGraph's large-graph layout starts there (LARGE_GRAPH).
+const medium = largeCodeGraph(500)
+const mediumOpen = openGroups(medium)
 
 const meta = {
   title: 'Components/Data display/Code graph',
@@ -166,8 +174,35 @@ export const KeptPositions: Story = {
   args: { defaultExpanded: ['app:api', 'mod:orders', 'mod:billing'] },
 }
 
-/** 2,000 nodes, every module open, laid out in the worker while the page stays responsive. */
+/** 500 nodes, every module open: the smallest graph laid out the way large graphs are. */
+export const FiveHundredNodes: Story = {
+  // As below: the graph goes through the render function, and the docs snippet is written out.
+  render: (args) => <CodeGraph {...args} nodes={medium.nodes} edges={medium.edges} />,
+  args: {
+    nodes: [],
+    edges: [],
+    statuses: shopStatuses,
+    defaultExpanded: mediumOpen,
+    height: 640,
+  },
+  parameters: {
+    controls: { exclude: ['nodes', 'edges', 'defaultExpanded'] },
+    docs: {
+      source: {
+        code: '<CodeGraph nodes={nodes} edges={edges} statuses={statuses} defaultExpanded={groups} height={640} />',
+      },
+    },
+  },
+}
+
+/**
+ * 2,000 nodes, every module open, laid out in the worker while the page stays responsive. A load
+ * demo: `tests/code-graph.spec.ts` checks it (the main thread stays free during the layout), and
+ * FiveHundredNodes stands for it in the shared a11y and visual suites: on a CI runner this graph
+ * takes about the shared suites' whole 5 s wait to settle (LARGE_GRAPH_SETTLE_MS, in that spec).
+ */
 export const TwoThousandNodes: Story = {
+  tags: ['no-test'],
   // The graph goes through the render function, not args, and the docs snippet is written out:
   // Storybook copies args to its Controls panel and prints the rendered props as JSX after each
   // render, which on 2,000 nodes is a long task of Storybook's own, not CodeGraph's.
