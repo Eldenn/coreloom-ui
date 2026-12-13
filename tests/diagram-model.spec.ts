@@ -169,4 +169,101 @@ test.describe('Shared model in the editor (Blocks/Diagrams/Diagram editor)', () 
     await open(page, 'blocks-diagrams-diagram-editor--model-palette-empty')
     await expect(palette(page)).toContainText('No elements in the model yet.')
   })
+
+  test('an element dropped into its boundary lands where it was dropped', async ({ page }) => {
+    await open(page, EDITOR)
+    // Take the API out of the view, then drop it back from the palette at a known point.
+    await box(page, /^Container: API/).focus()
+    await page.keyboard.press('Shift+F10')
+    await menu(page).getByRole('menuitem', { name: 'Remove from view' }).click()
+    await expect(box(page, /^Container: API/)).toHaveCount(0)
+    const area = await canvas(page).boundingBox()
+    if (!area) throw new Error('No canvas')
+    // Into the Internet banking boundary, near its bottom right corner.
+    const before = await page.locator('.react-flow__node[data-id="banking"]').boundingBox()
+    if (!before) throw new Error('No boundary')
+    const target = {
+      x: Math.round(before.x - area.x + before.width - 40),
+      y: Math.round(before.y - area.y + before.height - 30),
+    }
+    const dropped = await toFlow(page, { x: area.x + target.x, y: area.y + target.y })
+    const row = palette(page).getByRole('listitem').filter({ hasText: /^API/ })
+    await row.dragTo(canvas(page), { targetPosition: target })
+    const api = box(page, /^Container: API/)
+    await expect(api).toHaveCount(1)
+    await expect(said(page)).toHaveText('Added api with 2 relations')
+    // Its top left corner is 60 left and 20 up of the drop point, in diagram coordinates, even
+    // though it sits in the Internet banking boundary (whose positions are relative to it).
+    const corner = await api.boundingBox()
+    if (!corner) throw new Error('No API box')
+    const at = await toFlow(page, { x: corner.x, y: corner.y })
+    expect(Math.abs(at.x - (dropped.x - 60))).toBeLessThan(3)
+    expect(Math.abs(at.y - (dropped.y - 20))).toBeLessThan(3)
+    // And it sits inside the boundary's frame.
+    const frame = await page.locator('.react-flow__node[data-id="banking"]').boundingBox()
+    if (!frame) throw new Error('No boundary')
+    expect(corner.x).toBeGreaterThanOrEqual(frame.x)
+    expect(corner.y).toBeGreaterThanOrEqual(frame.y)
+    expect(corner.x + corner.width).toBeLessThanOrEqual(frame.x + frame.width)
+    expect(corner.y + corner.height).toBeLessThanOrEqual(frame.y + frame.height)
+  })
+
+  test('the Delete key and the menu on a selection tell the app what left the view', async ({
+    page,
+    browserName,
+  }) => {
+    await open(page, EDITOR)
+    await box(page, /^Container: API/).focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Delete')
+    await expect(box(page, /^Container: API/)).toHaveCount(0)
+    await expect(page.getByTestId('model-removed')).toHaveText('Removed from the view: api')
+    // Two linked elements selected, then Delete in the menu of one of them.
+    await box(page, /^Container: Single-page app/)
+      .getByText('Single-page app', { exact: true })
+      .click()
+    await box(page, /^Person: Personal customer/)
+      .getByText('Personal customer', { exact: true })
+      // React Flow reads WebKit's user agent as a Mac's: Meta adds to the selection there.
+      .click({ modifiers: [browserName === 'webkit' ? 'Meta' : 'ControlOrMeta'] })
+    await box(page, /^Person: Personal customer/)
+      .getByText('Personal customer', { exact: true })
+      .click({ button: 'right' })
+    await expect(menu(page)).toHaveAccessibleName('2 selected')
+    await menu(page).getByRole('menuitem', { name: 'Delete' }).click()
+    await expect(page.getByTestId('model-removed')).toHaveText(
+      'Removed from the view: api, customer, spa',
+    )
+  })
+
+  test('a drop of an element already in the view or unknown says so', async ({ page }) => {
+    await open(page, EDITOR)
+    const drop = async (id: string) => {
+      const data = await page.evaluateHandle((value) => {
+        const transfer = new DataTransfer()
+        transfer.setData('application/x-coreloom-model-element', value)
+        return transfer
+      }, id)
+      const pane = page.locator('.react-flow__pane')
+      await pane.dispatchEvent('dragover', { dataTransfer: data })
+      await pane.dispatchEvent('drop', { dataTransfer: data })
+    }
+    await drop('spa')
+    await expect(page.getByText('Single-page app is already in the view')).toBeVisible()
+    await drop('ghost')
+    await expect(page.getByText('This element can’t be added to this view.')).toBeVisible()
+    await expect(said(page)).not.toContainText('Added')
+  })
 })
+
+/** A point on the screen in diagram coordinates, from the canvas's pan and zoom now. */
+async function toFlow(page: Page, point: { x: number; y: number }) {
+  return page.evaluate(({ x, y }) => {
+    const root = document.querySelector('.react-flow')
+    const view = root?.querySelector('.react-flow__viewport')
+    if (!root || !(view instanceof HTMLElement)) throw new Error('No canvas')
+    const m = new DOMMatrix(getComputedStyle(view).transform)
+    const r = root.getBoundingClientRect()
+    return { x: (x - r.left - m.e) / m.a, y: (y - r.top - m.f) / m.a }
+  }, point)
+}

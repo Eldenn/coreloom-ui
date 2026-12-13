@@ -294,6 +294,8 @@ export const Annotated: Story = {
 function SharedModelEditor(props: Partial<React.ComponentProps<typeof DiagramEditor>>) {
   const [text, setText] = React.useState(bankingViewText)
   const [linked, setLinked] = React.useState<string[]>([])
+  // Every id handed back by onRemoveFromView, in order: Delete on a selection hands back several.
+  const [removed, setRemoved] = React.useState<string[]>([])
   const [said, setSaid] = React.useState(
     'Right-click a box, double-click a container, or add from the palette.',
   )
@@ -316,6 +318,7 @@ function SharedModelEditor(props: Partial<React.ComponentProps<typeof DiagramEdi
         }}
         onRemoveFromView={(id) => {
           setSaid(`Removed ${id} from the view; the model keeps it`)
+          setRemoved((list) => [...list, id])
         }}
         onElementOpen={(id) => {
           setSaid(`Open the view inside ${id}`)
@@ -338,6 +341,11 @@ function SharedModelEditor(props: Partial<React.ComponentProps<typeof DiagramEdi
       <p role="status" data-testid="model-events" className="text-[13px] text-fg-secondary">
         {said}
       </p>
+      {removed.length > 0 && (
+        <p data-testid="model-removed" className="text-[13px] text-fg-secondary">
+          Removed from the view: {removed.join(', ')}
+        </p>
+      )}
     </div>
   )
 }
