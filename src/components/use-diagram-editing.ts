@@ -171,6 +171,8 @@ function useDiagramEditing({
     add,
     /** A change made elsewhere (the model palette): written, kept for Undo, said, selected. */
     apply,
+    /** Says something on the status line without changing anything (a drop that was refused). */
+    say: setNotice,
     ...editCommands(input, lastType, setLastType),
     ...stepCommands(input),
     ...clipboardCommands(input, clip, setClip, setNotice),

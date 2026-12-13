@@ -6,7 +6,7 @@
 // tells the app what was added. Nothing here fetches: the app hands the list in.
 import type { Messages } from '@/lib/i18n'
 import type { C4Diagram, C4Element, C4ElementKind, C4Relation, UmlPoint, UmlSpec } from '@/lib/uml'
-import { deleteItems, takenIds, type UmlSelection } from '@/lib/uml-edit'
+import { canDelete, deleteItems, takenIds, type UmlSelection } from '@/lib/uml-edit'
 
 /** A relation of a model element, from it to another element of the model. */
 interface DiagramModelRelation {
@@ -77,6 +77,11 @@ function idsInView(diagram: UmlSpec | null): ReadonlySet<string> {
   return diagram ? takenIds(diagram) : new Set()
 }
 
+/**
+ * Whether two relations are the same one: same ends and same label, the identity of a relation in
+ * the shared model. Two relations between the same elements with different labels (spa → api
+ * “Uses” and “Calls”) are two relations, so both are drawn.
+ */
 const sameRelation = (a: C4Relation, b: C4Relation) =>
   a.from === b.from && a.to === b.to && (a.label ?? '') === (b.label ?? '')
 
@@ -138,6 +143,34 @@ function toC4Element(diagram: C4Diagram, element: DiagramModelElement): C4Elemen
   }
 }
 
+/** The top left corner of a frame (a boundary) on the drawing, in diagram coordinates; null if unknown. */
+type FrameOrigin = (frame: string) => UmlPoint | null
+
+/** Where to add a model element, and with what. */
+interface AddModelOptions {
+  /** The whole model: the other elements' relations to this one come from it. */
+  elements: readonly DiagramModelElement[]
+  /** Also add its relations to the elements already in the view. */
+  relations: boolean
+  /** Where it was dropped, in diagram coordinates; laid out with the rest without it. */
+  at?: UmlPoint
+  /**
+   * Where a frame sits on the drawing: positions inside a boundary are relative to its corner, so
+   * an element that goes into its parent's boundary still lands where it was dropped.
+   */
+  origin?: FrameOrigin
+}
+
+/** The position to store for an element dropped at `at`: relative to its boundary when it has one. */
+function dropPlace(element: C4Element, { at, origin }: AddModelOptions): UmlPoint | null {
+  if (!at) return null
+  const corner = element.boundary ? (origin?.(element.boundary) ?? null) : null
+  return {
+    x: at.x - DROP_OFFSET.x - (corner?.x ?? 0),
+    y: at.y - DROP_OFFSET.y - (corner?.y ?? 0),
+  }
+}
+
 /**
  * A C4 view with one model element added (where it was dropped, when `at` is given) and, with
  * `relations`, its relations to the elements already there; null when the view already uses its
@@ -146,15 +179,16 @@ function toC4Element(diagram: C4Diagram, element: DiagramModelElement): C4Elemen
 function addModelElement(
   diagram: C4Diagram,
   element: DiagramModelElement,
-  options: { elements: readonly DiagramModelElement[]; relations: boolean; at?: UmlPoint },
+  options: AddModelOptions,
 ): { diagram: C4Diagram; added: DiagramModelAddition } | null {
   if (takenIds(diagram).has(element.id)) return null
   const relations = options.relations ? relationsToView(diagram, element, options.elements) : []
-  const { at } = options
-  const place = at ? { [element.id]: { x: at.x - DROP_OFFSET.x, y: at.y - DROP_OFFSET.y } } : null
+  const drawn = toC4Element(diagram, element)
+  const at = dropPlace(drawn, options)
+  const place = at ? { [element.id]: at } : null
   const next: C4Diagram = {
     ...diagram,
-    elements: [...diagram.elements, toC4Element(diagram, element)],
+    elements: [...diagram.elements, drawn],
     relations: [...diagram.relations, ...relations],
     ...(place ? { layout: { ...diagram.layout, ...place } } : {}),
   }
@@ -172,6 +206,19 @@ interface DiagramModelProps {
   onModelElementAdd?: (added: DiagramModelAddition) => void
 }
 
+/** How the palette and a drop add an element: with its relations or not, and where. */
+interface AddRequest {
+  relations: boolean
+  at?: UmlPoint
+  origin?: FrameOrigin
+}
+
+/** The editor's commands that take elements out of the text, wrapped to tell the app. */
+interface ModelRemovals {
+  remove: (what?: UmlSelection) => void
+  cut: () => void
+}
+
 /** What the drawing gets: the app's ids and callbacks, and the editor's own handlers. */
 interface ModelWiring {
   linked?: readonly string[]
@@ -182,7 +229,24 @@ interface ModelWiring {
   /** The palette's list; no palette without it. */
   elements?: readonly DiagramModelElement[]
   /** Adds a model element to the view, then tells the app. */
-  onAdd?: (id: string, options: { relations: boolean; at?: UmlPoint }) => void
+  onAdd?: (id: string, request: AddRequest) => void
+  /**
+   * With `onRemoveFromView`: Delete, Cut and the menu's Delete, which then call it for every
+   * linked element they take out of the view.
+   */
+  removals?: ModelRemovals
+}
+
+/** The parts of the editor's commands the model needs (useDiagramEditing's). */
+interface ModelEditing {
+  selection: UmlSelection
+  canCopy: boolean
+  /** Writes `next` as the text, keeps the change for Undo, selects `select`, says `message`. */
+  apply: (next: UmlSpec, message: string, select: UmlSelection) => void
+  remove: (what?: UmlSelection) => void
+  cut: () => void
+  /** Says `message` on the status line. */
+  say: (message: string) => void
 }
 
 const NOTHING: UmlSelection = { elements: [], relations: [] }
@@ -195,42 +259,88 @@ function nameIn(diagram: UmlSpec, id: string): string {
 }
 
 /**
+ * The linked ids that removing `what` takes out of the view, in `linked`'s order. What a removed
+ * boundary held stays in the view (it moves up a level), so it isn't counted.
+ */
+function linkedRemoved(
+  diagram: UmlSpec,
+  what: UmlSelection,
+  linked: readonly string[] | undefined,
+): string[] {
+  if (!linked?.length || !canDelete(diagram, what)) return []
+  const before = takenIds(diagram)
+  const after = takenIds(deleteItems(diagram, what))
+  return linked.filter((id) => before.has(id) && !after.has(id))
+}
+
+/** Delete and Cut that also tell the app about each linked element they take out of the view. */
+function removalsTelling(
+  diagram: UmlSpec | null,
+  editing: ModelEditing,
+  props: DiagramModelProps,
+): ModelRemovals | undefined {
+  const { linked, onRemoveFromView } = props
+  if (!onRemoveFromView) return undefined
+  const telling = (what: UmlSelection, run: () => void) => {
+    const gone = diagram ? linkedRemoved(diagram, what, linked) : []
+    run()
+    for (const id of gone) onRemoveFromView(id)
+  }
+  return {
+    remove: (what = editing.selection) => {
+      telling(what, () => {
+        editing.remove(what)
+      })
+    },
+    cut: () => {
+      // Cut removes nothing when there's nothing it can copy.
+      const what = editing.canCopy ? editing.selection : NOTHING
+      telling(what, editing.cut)
+    },
+  }
+}
+
+/**
  * The editor's side of the model: Remove from view and the palette's additions are changes to the
  * text (one undo step each, said on the status line) and then a callback, so the app can update
  * its model; the text stays the source of truth.
  */
 function modelWiring(
-  input: {
-    diagram: UmlSpec | null
-    /** Writes `next` as the text, keeps the change for Undo, selects `select`, says `message`. */
-    apply: (next: UmlSpec, message: string, select: UmlSelection) => void
-    t: Messages['diagramEditor']['model']
-  },
+  input: { diagram: UmlSpec | null; editing: ModelEditing; t: Messages['diagramEditor']['model'] },
   props: DiagramModelProps,
 ): ModelWiring {
-  const { diagram, apply, t } = input
-  const { linked, onSheetOpen, onElementOpen, onRemoveFromView, modelElements } = props
+  const { diagram, editing, t } = input
+  const { linked, onSheetOpen, onElementOpen, onRemoveFromView, modelElements, onModelElementAdd } =
+    props
   const remove = (id: string) => {
     if (!diagram) return
     const only = { elements: [id], relations: [] }
-    apply(deleteItems(diagram, only), t.removed(nameIn(diagram, id)), NOTHING)
+    editing.apply(deleteItems(diagram, only), t.removed(nameIn(diagram, id)), NOTHING)
     onRemoveFromView?.(id)
   }
-  const add = (id: string, options: { relations: boolean; at?: UmlPoint }) => {
+  const add = (id: string, request: AddRequest) => {
     const element = modelElements?.find((e) => e.id === id)
-    if (!element || diagram?.kind !== 'c4') return
-    const result = addModelElement(diagram, element, { ...options, elements: modelElements ?? [] })
-    if (!result) return
+    if (!element || diagram?.kind !== 'c4') {
+      editing.say(t.cannotAdd)
+      return
+    }
+    const result = addModelElement(diagram, element, { ...request, elements: modelElements ?? [] })
+    if (!result) {
+      editing.say(t.alreadyInView(element.label))
+      return
+    }
     const message = t.added(element.label, result.added.relations.length)
-    apply(result.diagram, message, { elements: [id], relations: [] })
-    props.onModelElementAdd?.(result.added)
+    editing.apply(result.diagram, message, { elements: [id], relations: [] })
+    onModelElementAdd?.(result.added)
   }
+  const removals = removalsTelling(diagram, editing, props)
   return {
     ...(linked ? { linked } : {}),
     ...(onSheetOpen ? { onSheetOpen } : {}),
     ...(onElementOpen ? { onElementOpen } : {}),
     ...(onRemoveFromView ? { onRemoveFromView: remove } : {}),
     ...(modelElements ? { elements: modelElements, onAdd: add } : {}),
+    ...(removals ? { removals } : {}),
   }
 }
 
@@ -250,8 +360,8 @@ function modelDrawing(
         ...(onRemoveFromView ? { onRemoveFromView } : {}),
         ...(onAdd
           ? {
-              onModelElementDrop: (id: string, at: UmlPoint) => {
-                onAdd(id, { relations, at })
+              onModelElementDrop: (id: string, at: UmlPoint, origin: FrameOrigin) => {
+                onAdd(id, { relations, at, origin })
               },
             }
           : {}),
@@ -266,13 +376,17 @@ function modelDrawing(
 
 export {
   addModelElement,
+  type AddModelOptions,
   type DiagramModelAddition,
   type DiagramModelElement,
   type DiagramModelProps,
   type DiagramModelRelation,
   filterModelElements,
+  type FrameOrigin,
   idsInView,
+  linkedRemoved,
   modelDrawing,
+  type ModelEditing,
   type ModelFilter,
   modelKinds,
   type ModelWiring,

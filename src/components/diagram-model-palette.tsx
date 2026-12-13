@@ -56,6 +56,7 @@ function PaletteRow({
   element,
   there,
   disabled,
+  hint,
   onAdd,
   t,
 }: {
@@ -63,6 +64,8 @@ function PaletteRow({
   /** The view already shows it. */
   there: boolean
   disabled: boolean
+  /** The id of the line under the list, which says why the button does nothing when locked. */
+  hint: string
   onAdd: (id: string) => void
   t: PaletteText
 }) {
@@ -105,6 +108,8 @@ function PaletteRow({
             variant="ghost"
             className="shrink-0 aria-disabled:cursor-default aria-disabled:hover:bg-transparent"
             aria-label={name}
+            // Locked: the hint under the list says why nothing can be added.
+            {...(disabled ? { 'aria-describedby': hint } : {})}
             {...(movable ? {} : { 'aria-disabled': true })}
             onClick={() => {
               if (movable) onAdd(element.id)
@@ -232,11 +237,14 @@ function ModelPalette({
                   disabled={disabled}
                   onAdd={onAdd}
                   t={t}
+                  hint={`${id}-hint`}
                 />
               ))}
             </ul>
           )}
-          <p className="text-[12px] text-muted-foreground">{t.hint}</p>
+          <p id={`${id}-hint`} className="text-[12px] text-muted-foreground">
+            {disabled ? t.locked : t.hint}
+          </p>
         </>
       )}
     </div>

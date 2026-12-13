@@ -8,6 +8,7 @@ import {
   type DiagramModelElement,
   filterModelElements,
   idsInView,
+  linkedRemoved,
   modelDrawing,
   modelKinds,
   modelWiring,
@@ -184,59 +185,164 @@ describe('addModelElement', () => {
     expect(result?.diagram.layout).toEqual({ mail: { x: 240, y: 180 } })
   })
 
+  it('places an element dropped into its boundary relative to the boundary’s corner', () => {
+    const origin = vi.fn((frame: string) => (frame === 'banking' ? { x: 100, y: 50 } : null))
+    const result = addModelElement(VIEW, byId('api'), {
+      elements: MODEL,
+      relations: false,
+      at: { x: 300, y: 200 },
+      origin,
+    })
+    expect(result?.diagram.elements.at(-1)?.boundary).toBe('banking')
+    // Dropped at (300, 200): its corner at (240, 180) on the drawing, (140, 130) in the boundary.
+    expect(result?.diagram.layout).toEqual({ api: { x: 140, y: 130 } })
+    expect(origin).toHaveBeenCalledWith('banking')
+  })
+
+  it('keeps the drop point when the boundary’s corner is unknown', () => {
+    const result = addModelElement(VIEW, byId('api'), {
+      elements: MODEL,
+      relations: false,
+      at: { x: 300, y: 200 },
+      origin: () => null,
+    })
+    expect(result?.diagram.layout).toEqual({ api: { x: 240, y: 180 } })
+  })
+
   it('refuses an element whose id the view already uses, as an element or a boundary', () => {
     expect(addModelElement(VIEW, byId('spa'), { elements: MODEL, relations: true })).toBeNull()
     expect(addModelElement(VIEW, byId('banking'), { elements: MODEL, relations: true })).toBeNull()
   })
 })
 
+describe('relation identity', () => {
+  it('treats the same ends with another label as another relation, and adds it', () => {
+    const view: C4Diagram = {
+      ...VIEW,
+      elements: [...VIEW.elements, { id: 'api', kind: 'container', label: 'API' }],
+      relations: [{ from: 'spa', to: 'api', label: 'Uses' }],
+    }
+    const fresh: C4Diagram = { ...view, elements: view.elements.filter((e) => e.id !== 'spa') }
+    expect(relationsToView(fresh, byId('spa'), MODEL)).toEqual([
+      { from: 'spa', to: 'api', label: 'Calls', technology: 'JSON/HTTPS' },
+      { from: 'customer', to: 'spa', label: 'Uses' },
+    ])
+  })
+
+  it('leaves out a relation with the same ends and the same label', () => {
+    const view: C4Diagram = {
+      ...VIEW,
+      elements: [...VIEW.elements, { id: 'api', kind: 'container', label: 'API' }],
+      relations: [{ from: 'spa', to: 'api', label: 'Calls' }],
+    }
+    const fresh: C4Diagram = { ...view, elements: view.elements.filter((e) => e.id !== 'spa') }
+    expect(relationsToView(fresh, byId('spa'), MODEL)).toEqual([
+      { from: 'customer', to: 'spa', label: 'Uses' },
+    ])
+  })
+})
+
+describe('linkedRemoved', () => {
+  it('lists the linked elements a removal takes out of the view', () => {
+    const what = { elements: ['spa', 'db', 'customer'], relations: [] }
+    expect(linkedRemoved(VIEW, what, ['db', 'spa', 'api'])).toEqual(['db', 'spa'])
+  })
+
+  it('leaves out what a removed boundary held, and unlinked elements', () => {
+    expect(linkedRemoved(VIEW, { elements: ['banking'], relations: [] }, ['spa', 'db'])).toEqual([])
+    expect(linkedRemoved(VIEW, { elements: ['customer'], relations: [] }, ['spa'])).toEqual([])
+    expect(linkedRemoved(VIEW, { elements: [], relations: [0] }, ['spa'])).toEqual([])
+    expect(linkedRemoved(VIEW, { elements: ['spa'], relations: [] }, undefined)).toEqual([])
+  })
+})
+
+function editingFor(selection = { elements: [] as string[], relations: [] as number[] }) {
+  return {
+    selection,
+    canCopy: true,
+    apply: vi.fn<(next: UmlSpec, message: string, select: unknown) => void>(),
+    remove: vi.fn(),
+    cut: vi.fn(),
+    say: vi.fn(),
+  }
+}
+
 describe('modelWiring', () => {
   const t = en.diagramEditor.model
 
   it('adds a palette element as one change, then tells the app what was added', () => {
-    const apply = vi.fn()
+    const editing = editingFor()
     const onModelElementAdd = vi.fn()
     const wiring = modelWiring(
-      { diagram: VIEW, apply, t },
+      { diagram: VIEW, editing, t },
       { modelElements: MODEL, onModelElementAdd },
     )
     wiring.onAdd?.('api', { relations: true })
-    expect(apply).toHaveBeenCalledTimes(1)
-    expect(apply.mock.calls[0]?.[1]).toBe('API added to the view with 2 relations')
-    expect(apply.mock.calls[0]?.[2]).toEqual({ elements: ['api'], relations: [] })
+    expect(editing.apply).toHaveBeenCalledTimes(1)
+    expect(editing.apply.mock.calls[0]?.[1]).toBe('API added to the view with 2 relations')
+    expect(editing.apply.mock.calls[0]?.[2]).toEqual({ elements: ['api'], relations: [] })
     expect(onModelElementAdd).toHaveBeenCalledWith({
       element: 'api',
       relations: expect.any(Array) as unknown,
     })
   })
 
-  it('does nothing for an element already in the view, or unknown', () => {
-    const apply = vi.fn()
+  it('says why an element already in the view or unknown isn’t added', () => {
+    const editing = editingFor()
     const onModelElementAdd = vi.fn()
     const wiring = modelWiring(
-      { diagram: VIEW, apply, t },
+      { diagram: VIEW, editing, t },
       { modelElements: MODEL, onModelElementAdd },
     )
     wiring.onAdd?.('spa', { relations: true })
+    expect(editing.say).toHaveBeenLastCalledWith('Single-page app is already in the view')
     wiring.onAdd?.('ghost', { relations: true })
-    expect(apply).not.toHaveBeenCalled()
+    expect(editing.say).toHaveBeenLastCalledWith('This element can’t be added to this view.')
+    expect(editing.apply).not.toHaveBeenCalled()
     expect(onModelElementAdd).not.toHaveBeenCalled()
   })
 
   it('removes a linked element from the text, then tells the app', () => {
-    const apply = vi.fn<(next: UmlSpec, message: string) => void>()
+    const editing = editingFor()
     const onRemoveFromView = vi.fn()
-    const wiring = modelWiring({ diagram: VIEW, apply, t }, { onRemoveFromView })
+    const wiring = modelWiring({ diagram: VIEW, editing, t }, { onRemoveFromView })
     wiring.onRemoveFromView?.('spa')
-    const [next, message] = apply.mock.calls[0] ?? [VIEW, '']
+    const [next, message] = editing.apply.mock.calls[0] ?? [VIEW, '']
     expect(next.kind === 'c4' && next.elements.map((e) => e.id)).toEqual(['customer', 'db'])
     expect(next.kind === 'c4' && next.relations).toEqual([])
     expect(message).toBe('Single-page app removed from the view; it stays in the model')
     expect(onRemoveFromView).toHaveBeenCalledWith('spa')
   })
 
-  it('offers no palette and no removal when the app wires none', () => {
-    const wiring = modelWiring({ diagram: VIEW, apply: vi.fn(), t }, { linked: ['spa'] })
+  it('makes Delete and Cut tell the app about each linked element they take out', () => {
+    const editing = editingFor({ elements: ['spa', 'db', 'customer'], relations: [] })
+    const onRemoveFromView = vi.fn()
+    const wiring = modelWiring(
+      { diagram: VIEW, editing, t },
+      { linked: ['spa', 'db'], onRemoveFromView },
+    )
+    wiring.removals?.remove()
+    expect(editing.remove).toHaveBeenCalledWith(editing.selection)
+    expect(onRemoveFromView.mock.calls).toEqual([['spa'], ['db']])
+    onRemoveFromView.mockClear()
+    wiring.removals?.remove({ elements: ['db'], relations: [] })
+    expect(onRemoveFromView.mock.calls).toEqual([['db']])
+    onRemoveFromView.mockClear()
+    wiring.removals?.cut()
+    expect(editing.cut).toHaveBeenCalledTimes(1)
+    expect(onRemoveFromView.mock.calls).toEqual([['spa'], ['db']])
+  })
+
+  it('tells nothing when Cut can copy nothing', () => {
+    const editing = { ...editingFor({ elements: ['spa'], relations: [] }), canCopy: false }
+    const onRemoveFromView = vi.fn()
+    const wiring = modelWiring({ diagram: VIEW, editing, t }, { linked: ['spa'], onRemoveFromView })
+    wiring.removals?.cut()
+    expect(onRemoveFromView).not.toHaveBeenCalled()
+  })
+
+  it('leaves Delete and Cut alone and offers no palette when the app wires none', () => {
+    const wiring = modelWiring({ diagram: VIEW, editing: editingFor(), t }, { linked: ['spa'] })
     expect(wiring).toEqual({ linked: ['spa'] })
   })
 })
@@ -258,10 +364,11 @@ describe('modelDrawing', () => {
     expect(modelDrawing(undefined, { locked: false, relations: true })).toEqual({})
   })
 
-  it('hands a drop to the palette with the relations choice and the position', () => {
+  it('hands a drop to the palette with the relations choice, the position and the frames', () => {
     const onAdd = vi.fn()
+    const origin = () => null
     const props = modelDrawing({ onAdd }, { locked: false, relations: false })
-    props.onModelElementDrop?.('api', { x: 10, y: 20 })
-    expect(onAdd).toHaveBeenCalledWith('api', { relations: false, at: { x: 10, y: 20 } })
+    props.onModelElementDrop?.('api', { x: 10, y: 20 }, origin)
+    expect(onAdd).toHaveBeenCalledWith('api', { relations: false, at: { x: 10, y: 20 }, origin })
   })
 })

@@ -106,7 +106,9 @@ interface DiagramEditorProps {
   /**
    * The app's entries in the menu a right-click, a long press or the context-menu key opens on
    * the drawing's elements, members, relations and sequence steps, after the editor's own (Rename,
-   * Duplicate, Delete, while the text can be changed). Without it, no menu.
+   * Duplicate, Delete, while the text can be changed). Without it, the menu opens only on a C4
+   * diagram for the shared model's entries (`onElementOpen`, or `linked` with `onSheetOpen` or
+   * `onRemoveFromView`); otherwise no menu.
    */
   contextActions?: UmlContextActions
   /**
@@ -122,7 +124,9 @@ interface DiagramEditorProps {
   /**
    * While the text can be changed, the context menu's Remove from view on a linked element, in
    * Delete's place: the editor removes it from the text (one undo step), then calls this so the
-   * app knows; its model keeps the element.
+   * app knows; its model keeps the element. Delete (key, tool, menu, on a selection too) and Cut
+   * then call it as well, once for each linked element they take out of the view. Changes typed in
+   * the text, Undo and Redo don't: read `onDiagramChange` for those.
    */
   onRemoveFromView?: (id: string) => void
   /**
@@ -620,7 +624,9 @@ function DiagramEditor({
   const { copied, copy } = useCopy(exported)
   const notice = failed ? t.imageFailed : [editing.notice, imports.notice].find(Boolean)
   const panes = paneHeight(height)
-  const model = modelWiring({ diagram, apply: editing.apply, t: t.model }, owned)
+  const model = modelWiring({ diagram, editing, t: t.model }, owned)
+  // With onRemoveFromView, Delete and Cut tell the app about the linked elements they take out.
+  const edits = model.removals ? { ...editing, ...model.removals } : editing
 
   return (
     <section
@@ -674,7 +680,7 @@ function DiagramEditor({
             label={drawingLabel}
             locked={result.problems.length > 0}
             readOnly={readOnly}
-            editing={editing}
+            editing={edits}
             directions={keptDirections(diagram, format)}
             notes={keepsNotes(diagram, format)}
             {...(highlighted ? { highlighted } : {})}
