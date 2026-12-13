@@ -65,13 +65,27 @@ function overBudget(budget, sizes) {
   return problems
 }
 
+/** Web Worker entries (`*.worker.ts`): they load as their own chunk, so they are measured apart. */
+const WORKER = /\.worker\.tsx?$/
+
 /** The JavaScript files an item ships (styles and Markdown are left out of the measure). */
 function scriptFiles(item) {
-  return (item.files ?? []).map((file) => file.path).filter((file) => /\.tsx?$/.test(file))
+  return (item.files ?? [])
+    .map((file) => file.path)
+    .filter((file) => /\.tsx?$/.test(file) && !WORKER.test(file))
+}
+
+/** The item's own worker entries. */
+function workerFiles(item) {
+  return (item.files ?? []).map((file) => file.path).filter((file) => WORKER.test(file))
 }
 
 async function measure(byName, name) {
   const files = [...closure(byName, name)].flatMap((item) => scriptFiles(byName.get(item)))
+  return measureFiles(files)
+}
+
+async function measureFiles(files) {
   if (!files.length) return undefined
   const result = await esbuild.build({
     stdin: {
@@ -111,6 +125,12 @@ async function main() {
       )),
     )
   }
+  // An item's worker is its own entry, "<item> (worker)": the page doesn't load it until used.
+  for (const item of registry.items)
+    for (const file of workerFiles(item)) {
+      const size = await measureFiles([file])
+      if (size !== undefined) measured.push([`${item.name} (worker)`, size])
+    }
   const sizes = Object.fromEntries(measured.filter(([, size]) => size !== undefined))
 
   const largest = Object.entries(sizes).sort((a, b) => b[1] - a[1])
@@ -120,7 +140,10 @@ async function main() {
   const out = path.join(root, 'public/r')
   fs.mkdirSync(out, { recursive: true })
   const report = Object.fromEntries(
-    largest.map(([name, size]) => [name, { gzip: size, npm: npmPackages(byName, name) }]),
+    largest.map(([name, size]) => [
+      name,
+      { gzip: size, npm: npmPackages(byName, name.replace(/ \(worker\)$/, '')) },
+    ]),
   )
   fs.writeFileSync(path.join(out, 'sizes.json'), `${JSON.stringify(report, null, 2)}\n`)
 

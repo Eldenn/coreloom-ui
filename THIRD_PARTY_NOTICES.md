@@ -66,3 +66,28 @@ SOFTWARE.
 The Coreloom wordmark in `brand/logo/` is Space Grotesk Bold, outlined, used under the
 [SIL Open Font License 1.1](https://openfontlicense.org). The logo itself is not covered by the
 MIT License: see [`brand/logo/README.md`](./brand/logo/README.md).
+
+## elkjs
+
+`CodeGraph` (the `code-graph` registry item) lays out its graph with
+[elkjs](https://github.com/kieler/elkjs) 0.12, the Eclipse Layout Kernel compiled to JavaScript. It
+is an npm dependency of that item (`elkjs`), not copied into this repository, but the Storybook
+build and any app that installs `code-graph` serve it to browsers: unchanged, in the separate
+chunk of the layout worker (`code-graph-layout.worker`). elkjs is offered under
+`EPL-2.0 OR GPL-3.0-or-later`; Coreloom UI uses it under the **Eclipse Public License 2.0**.
+
+```text
+elkjs — Eclipse Layout Kernel for JavaScript
+Copyright (c) 2017, 2021 Kiel University and others.
+
+This program and the accompanying materials are made available under the
+terms of the Eclipse Public License 2.0 which is available at
+https://www.eclipse.org/legal/epl-2.0.
+
+SPDX-License-Identifier: EPL-2.0
+```
+
+The source code of elkjs is available at <https://github.com/kieler/elkjs> (and in the `elkjs`
+package on npm, whose `LICENSE.md` holds the full licence text). Coreloom UI makes no changes to
+it. The program is provided "as is", without warranty of any kind; see sections 5 and 6 of the
+EPL-2.0.

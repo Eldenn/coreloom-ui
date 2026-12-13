@@ -1,8 +1,8 @@
 // Coreloom UI — code token styles. The colour of each kind of code token (keyword, string,
 // comment…), shared by CodeEditor and HighlightedCodeViewer so code reads the same in both.
 // Colours come from the tokens, so code follows the theme (and an app's own accent) with no second
-// palette to maintain. The chart blues and pinks are pulled towards the text colour so they keep a
-// 4.5:1 contrast on the code background in both themes.
+// palette to maintain. The chart colours and the comment grey are pulled towards the text colour so
+// they keep a 4.5:1 contrast on the code background and on a highlighted line, in both themes.
 import { type Tag, tags } from '@lezer/highlight'
 
 /** One rule: the Lezer tags it applies to and the CSS it sets (camelCase, as React and CodeMirror take it). */
@@ -17,13 +17,19 @@ interface CodeTokenStyle {
 const CODE_TOKEN_STYLES: readonly CodeTokenStyle[] = [
   {
     tag: [tags.keyword, tags.controlKeyword, tags.moduleKeyword, tags.operatorKeyword, tags.self],
-    color: 'var(--color-chart-2)',
+    color: 'color-mix(in oklab, var(--color-chart-2) 85%, var(--color-foreground))',
   },
-  { tag: [tags.string, tags.special(tags.string), tags.regexp], color: 'var(--color-success)' },
-  { tag: [tags.number, tags.bool, tags.null, tags.atom, tags.unit], color: 'var(--color-warning)' },
+  {
+    tag: [tags.string, tags.special(tags.string), tags.regexp],
+    color: 'color-mix(in oklab, var(--color-success) 85%, var(--color-foreground))',
+  },
+  {
+    tag: [tags.number, tags.bool, tags.null, tags.atom, tags.unit],
+    color: 'color-mix(in oklab, var(--color-warning) 85%, var(--color-foreground))',
+  },
   {
     tag: [tags.comment, tags.lineComment, tags.blockComment, tags.docComment],
-    color: 'var(--color-muted-foreground)',
+    color: 'color-mix(in oklab, var(--color-muted-foreground) 80%, var(--color-foreground))',
     fontStyle: 'italic',
   },
   {

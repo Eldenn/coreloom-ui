@@ -122,6 +122,7 @@ const COMPONENTS = [
   'RelativeTime',
   'TreeView',
   'CodeEditor',
+  'CodeGraph',
   'CodeViewer',
   'HighlightedCodeViewer',
   'AnsiOutput',
