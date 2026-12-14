@@ -15,7 +15,6 @@ import {
 import {
   Breadcrumb,
   BreadcrumbItem,
-  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
@@ -347,13 +346,12 @@ const MODEL_VIEWS: DiagramWorkspaceItem[] = [
     title: 'Containers',
     value: bankingViewText,
     format: 'mermaid',
-    // Where the view sits: the app's breadcrumb, above the editor's top bar.
+    // Where the view sits: the app's breadcrumb, above the editor's top bar. The app wires its
+    // own navigation on the parent crumb (a BreadcrumbLink to the system's page or view).
     breadcrumb: (
       <Breadcrumb>
         <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink href="#context">Internet banking</BreadcrumbLink>
-          </BreadcrumbItem>
+          <BreadcrumbItem>Internet banking</BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
             <BreadcrumbPage>Containers</BreadcrumbPage>
@@ -414,9 +412,4 @@ function SharedModelDemo() {
 
 export const SharedModel: Story = {
   render: () => <SharedModelDemo />,
-}
-
-export const SharedModelPhone: Story = {
-  render: () => <SharedModelDemo />,
-  parameters: { viewport: { defaultViewport: 'mobile1' } },
 }
