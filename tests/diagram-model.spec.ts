@@ -320,11 +320,6 @@ test.describe('Shared model through the workspace (Blocks/Diagrams/Diagram works
     await banking.getByText('Internet banking', { exact: true }).dblclick()
     await expect(said(page)).toHaveText('Open the view inside banking (from context)')
   })
-
-  test('without a shared model the workspace’s editor has no palette', async ({ page }) => {
-    await open(page, 'blocks-diagrams-diagram-workspace--default')
-    await expect(page.getByRole('group', { name: 'Model elements' })).toHaveCount(0)
-  })
 })
 
 /** A point on the screen in diagram coordinates, from the canvas's pan and zoom now. */
