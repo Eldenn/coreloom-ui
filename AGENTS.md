@@ -75,8 +75,9 @@ SB_PORT=6201 pnpm exec playwright test ai-chat-messages   # SB_PORT when several
   results look stale, kill it (`kill $(lsof -t -i:6106)`) — never `pkill -f`, which can kill your own shell.
 - Visual baselines come only from CI's container (the **Visual baselines** workflow). Never commit
   screenshots taken on your machine. A story without a baseline skips its comparison, and the single
-  test `visual · every story has a baseline` fails with the missing files: run the workflow on main
-  after every push that changes what renders, and check that the run it starts passes.
+  test `visual · every story has a baseline` fails with the missing files: run the workflow on the
+  pull request's branch after every push that changes what renders (`main` is protected and only
+  takes pull requests), and check that the run it starts passes.
 
 ## Definition of done
 
@@ -345,7 +346,7 @@ a `<Canvas of={Stories.X} />`. `tests/docs.spec.ts` checks every page renders.
   not concerned: model names in demo data, or docs on using the registry from an assistant, stay.)
   Outside contributors author their own commits: see `CONTRIBUTING.md`.
 - Don't bump `version`, edit `CHANGELOG.md` or run `version-packages` — releases go through the
-  Version Packages PR that Changesets opens (see README → Release).
+  Version Packages PR that Changesets opens (see CONTRIBUTING → Releasing).
 
 ## Working in parallel (several agents)
 
