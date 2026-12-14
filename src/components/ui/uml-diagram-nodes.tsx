@@ -21,6 +21,8 @@ interface NodeData extends Record<string, unknown> {
   connectable?: boolean
   annotation?: UmlAnnotation | undefined
   delta?: UmlDeltaChange | undefined
+  /** Linked to the app's model: it carries the mark. */
+  linked?: boolean | undefined
 }
 type ActorNodeType = Node<NodeData, 'actor'>
 type EllipseNodeType = Node<NodeData, 'ellipse'>

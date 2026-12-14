@@ -3,20 +3,29 @@ import { MessageSquarePlusIcon, NetworkIcon, Share2Icon, XIcon } from 'lucide-re
 import * as React from 'react'
 
 import { AppShell } from '@/components/app-shell'
-import { DIAGRAM_TEMPLATES } from '@/components/diagram-editor'
+import { DIAGRAM_TEMPLATES, parseDiagram } from '@/components/diagram-editor'
 import {
   type DiagramContextTarget,
   DiagramWorkspace,
   type DiagramWorkspaceImport,
   type DiagramWorkspaceItem,
+  type DiagramWorkspaceModel,
   type DiagramWorkspaceProps,
 } from '@/components/diagram-workspace'
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
 import type { SaveState } from '@/components/ui/save-status'
 import { useCoreloomI18n } from '@/lib/i18n'
-import type { UmlDiagramKind } from '@/lib/uml'
+import { type UmlDiagramKind, umlElementIds } from '@/lib/uml'
 
 import { classText, sequenceText, stateText } from '../components/uml-data'
+import { bankingModel, bankingViewText, linkedIn } from '../components/uml-model-data'
 
 // The screenshots freeze the clock at this moment.
 const NOW = new Date('2026-10-14T10:00:00+02:00')
@@ -56,6 +65,8 @@ function Demo({
   height,
   onAnnotationSelect,
   contextActions,
+  model,
+  linkedOf,
 }: {
   views?: DiagramWorkspaceItem[]
   failSaves?: boolean
@@ -63,6 +74,10 @@ function Demo({
   height?: string
   onAnnotationSelect?: (element: string, viewId: string) => void
   contextActions?: DiagramWorkspaceProps['contextActions']
+  /** The shared model's props of the workspace (palette, reserved keys, callbacks). */
+  model?: DiagramWorkspaceModel
+  /** A view's linked elements, worked out from its text as an app would. */
+  linkedOf?: (view: DiagramWorkspaceItem) => string[]
 }) {
   const kinds = useCoreloomI18n().messages.diagram.kinds
   const [title, setTitle] = React.useState('Checkout architecture')
@@ -105,7 +120,7 @@ function Demo({
         setTitle(next)
         changed()
       }}
-      diagrams={diagrams}
+      diagrams={linkedOf ? diagrams.map((d) => ({ ...d, linked: linkedOf(d) })) : diagrams}
       activeId={activeId}
       onActiveChange={setActiveId}
       onDiagramChange={(id, value, _result, format) => {
@@ -135,6 +150,7 @@ function Demo({
       height={height}
       onAnnotationSelect={onAnnotationSelect}
       contextActions={contextActions}
+      {...model}
     />
   )
 }
@@ -311,4 +327,89 @@ export const ContextMenu: Story = {
       </div>
     )
   },
+}
+
+// Two views of a project whose C4 elements live in one model the app shares between them.
+const BANKING_CONTEXT = `C4Context
+  title Internet banking: context
+  Person(customer, "Personal customer")
+  System(banking, "Internet banking")
+  System_Ext(core, "Core banking")
+  System_Ext(mail, "E-mail system")
+  Rel(customer, banking, "Uses")
+  Rel(banking, core, "Uses")
+  Rel(banking, mail, "Sends e-mail with")`
+
+const MODEL_VIEWS: DiagramWorkspaceItem[] = [
+  {
+    id: 'containers',
+    title: 'Containers',
+    value: bankingViewText,
+    format: 'mermaid',
+    // Where the view sits: the app's breadcrumb, above the editor's top bar. The app wires its
+    // own navigation on the parent crumb (a BreadcrumbLink to the system's page or view).
+    breadcrumb: (
+      <Breadcrumb>
+        <BreadcrumbList>
+          <BreadcrumbItem>Internet banking</BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbPage>Containers</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
+    ),
+  },
+  { id: 'context', title: 'Context', value: BANKING_CONTEXT, format: 'mermaid' },
+]
+
+/** What an app passes as `linked` for a view: its ids that are keys of the model. */
+function linkedOfView(view: DiagramWorkspaceItem): string[] {
+  const diagram = parseDiagram(view.value, view.format).diagram
+  return diagram ? linkedIn(umlElementIds(diagram)) : []
+}
+
+/**
+ * The shared model through the workspace: each view's `linked` elements (and its `breadcrumb`)
+ * on the item, and on the workspace the palette's `modelElements`, the `reservedIds` and the
+ * callbacks (`onSheetOpen`, `onRemoveFromView`, `onElementOpen`, `onModelElementAdd`), each told
+ * which view it comes from. What the open view's editor hands back is shown under it.
+ */
+function SharedModelDemo() {
+  const [said, setSaid] = React.useState(
+    'Right-click a box, double-click a container, or add from the palette.',
+  )
+  return (
+    <div className="grid gap-3">
+      <Demo
+        views={MODEL_VIEWS}
+        linkedOf={linkedOfView}
+        model={{
+          modelElements: bankingModel,
+          reservedIds: bankingModel.map((e) => e.id),
+          onSheetOpen: (id, viewId) => {
+            setSaid(`Open the sheet of ${id} (from ${viewId})`)
+          },
+          onRemoveFromView: (id, viewId) => {
+            setSaid(`Removed ${id} from ${viewId}; the model keeps it`)
+          },
+          onElementOpen: (id, viewId) => {
+            setSaid(`Open the view inside ${id} (from ${viewId})`)
+          },
+          onModelElementAdd: (added, viewId) => {
+            setSaid(
+              `Added ${added.element} to ${viewId} with ${String(added.relations.length)} relations`,
+            )
+          },
+        }}
+      />
+      <p role="status" data-testid="model-events" className="text-[13px] text-fg-secondary">
+        {said}
+      </p>
+    </div>
+  )
+}
+
+export const SharedModel: Story = {
+  render: () => <SharedModelDemo />,
 }

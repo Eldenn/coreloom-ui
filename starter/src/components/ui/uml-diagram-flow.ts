@@ -80,21 +80,26 @@ function flowNodes(input: {
   layer?: AnnotationLayer
   /** What changed about each element; said after its words, before its status. */
   delta?: DeltaLayer
+  /** Elements linked to the app's model: each has its mark, said after its change. */
+  linked?: readonly string[] | undefined
   t: DiagramText
 }): DiagramFlowNode[] {
   const { graph, boxes, editable, connectable, selected, highlighted, exporting, layer, delta, t } =
     input
   const lines = regionLines(graph.nodes, boxes, graph.direction)
   const pointedOut = new Set(exporting ? [] : highlighted)
+  const linked = new Set(exporting ? [] : input.linked)
   return byDepth(graph.nodes).map((node) => {
     const box = boxes.get(node.id) ?? { x: 0, y: 0, width: node.width, height: node.height }
     const annotation = layer?.marks.get(node.id)
     const change = delta?.elements.get(node.id)
     const regions = lines.get(node.id)
     const pointed = pointedOut.has(node.id)
+    const shared = linked.has(node.id)
     // The outline is only seen: the words say it too.
     const own = pointed ? t.highlighted(nodeLabel(node, t)) : nodeLabel(node, t)
-    const label = change && delta ? delta.t.described(own, delta.t.change[change]) : own
+    const changed = change && delta ? delta.t.described(own, delta.t.change[change]) : own
+    const label = shared ? t.model.described(changed) : changed
     return {
       id: node.id,
       type: NODE_TYPE[node.shape],
@@ -106,7 +111,14 @@ function flowNodes(input: {
       measured: { width: box.width, height: box.height },
       style: { width: box.width, height: box.height },
       ...(node.parent && boxes.has(node.parent) ? { parentId: node.parent } : {}),
-      data: { node, connectable, annotation, delta: change, ...(regions ? { regions } : {}) },
+      data: {
+        node,
+        connectable,
+        annotation,
+        delta: change,
+        linked: shared,
+        ...(regions ? { regions } : {}),
+      },
       ariaLabel:
         annotation && layer ? layer.t.described(label, annotationText(annotation, layer.t)) : label,
       draggable: editable,

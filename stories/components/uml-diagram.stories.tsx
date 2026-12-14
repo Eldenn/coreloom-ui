@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import * as React from 'react'
 
 import { type UmlAnnotation, type UmlDeltaMark, UmlDiagram } from '@/components/ui/uml-diagram'
-import type { UmlLayout, UmlSpec } from '@/lib/uml'
+import { umlElementIds, type UmlLayout, type UmlSpec } from '@/lib/uml'
 import { addRelation, deleteItems, type UmlSelection } from '@/lib/uml-edit'
 import { renameElement } from '@/lib/uml-edit-fields'
 
@@ -29,6 +29,7 @@ import {
   stateText,
   usecaseText,
 } from './uml-data'
+import { bankingViewText, linkedIn } from './uml-model-data'
 
 const meta = {
   title: 'Components/Diagrams/UML diagram',
@@ -496,4 +497,58 @@ export const FrenchDelta: Story = {
     />
   ),
   globals: { locale: 'fr' },
+}
+
+/**
+ * `linked`: the elements that belong to a model the app shares between views carry a small mark
+ * in their bottom right corner, with a tooltip, and say “In the shared model” in their name.
+ */
+export const LinkedElements: Story = {
+  args: {
+    diagram: fromMermaid(bankingViewText),
+    height: 560,
+    linked: linkedIn(umlElementIds(fromMermaid(bankingViewText))),
+  },
+}
+
+export const FrenchLinkedElements: Story = {
+  ...LinkedElements,
+  globals: { locale: 'fr' },
+}
+
+/**
+ * What an app wires for a linked view: Open sheet (the menu, or the mark as a button), Remove
+ * from view in Delete's place (the app removes the box and keeps it in its model), and Open
+ * detailed view on a system or a container (the menu, or a double click). The context-menu key
+ * or Shift+F10 on a focused element opens the menu.
+ */
+export const ModelActions: Story = {
+  render: function Render(args) {
+    const [diagram, setDiagram] = React.useState<UmlSpec>(() => fromMermaid(bankingViewText))
+    const [said, setSaid] = React.useState<string | null>(null)
+    return (
+      <div className="grid gap-3">
+        <UmlDiagram
+          {...args}
+          diagram={diagram}
+          height={560}
+          editable
+          linked={linkedIn(umlElementIds(diagram))}
+          onSheetOpen={(id) => {
+            setSaid(`Open the sheet of ${id}`)
+          }}
+          onRemoveFromView={(id) => {
+            setDiagram((d) => deleteItems(d, { elements: [id], relations: [] }))
+            setSaid(`Removed ${id} from the view`)
+          }}
+          onElementOpen={(id) => {
+            setSaid(`Open the view inside ${id}`)
+          }}
+        />
+        <p role="status" className="text-[13px] text-fg-secondary">
+          {said ?? 'Right-click a box, or double-click a container.'}
+        </p>
+      </div>
+    )
+  },
 }

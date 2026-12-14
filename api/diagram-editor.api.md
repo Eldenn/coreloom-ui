@@ -29,6 +29,14 @@ DiagramEditor.highlighted?: readonly string[] | undefined
 DiagramEditor.annotations?: readonly UmlAnnotation[] | undefined
 DiagramEditor.onAnnotationSelect?: ((element: string) => void) | undefined
 DiagramEditor.contextActions?: UmlContextActions | undefined
+DiagramEditor.linked?: readonly string[] | undefined
+DiagramEditor.onSheetOpen?: ((id: string) => void) | undefined
+DiagramEditor.onRemoveFromView?: ((id: string) => void) | undefined
+DiagramEditor.onElementOpen?: ((id: string) => void) | undefined
+DiagramEditor.breadcrumb?: React.ReactNode
+DiagramEditor.modelElements?: readonly DiagramModelElement[] | undefined
+DiagramEditor.onModelElementAdd?: ((added: DiagramModelAddition) => void) | undefined
+DiagramEditor.reservedIds?: readonly string[] | undefined
 DiagramEditor.className?: string | undefined
 type DiagramEditorProps = {}
 DiagramEditorProps.value?: string | undefined
@@ -52,9 +60,34 @@ DiagramEditorProps.highlighted?: readonly string[] | undefined
 DiagramEditorProps.annotations?: readonly UmlAnnotation[] | undefined
 DiagramEditorProps.onAnnotationSelect?: ((element: string) => void) | undefined
 DiagramEditorProps.contextActions?: UmlContextActions | undefined
+DiagramEditorProps.linked?: readonly string[] | undefined
+DiagramEditorProps.onSheetOpen?: ((id: string) => void) | undefined
+DiagramEditorProps.onRemoveFromView?: ((id: string) => void) | undefined
+DiagramEditorProps.onElementOpen?: ((id: string) => void) | undefined
+DiagramEditorProps.breadcrumb?: React.ReactNode
+DiagramEditorProps.modelElements?: readonly DiagramModelElement[] | undefined
+DiagramEditorProps.onModelElementAdd?: ((added: DiagramModelAddition) => void) | undefined
+DiagramEditorProps.reservedIds?: readonly string[] | undefined
 DiagramEditorProps.className?: string | undefined
 type DiagramEditorView = 'text' | 'split' | 'drawing'
 type DiagramFormat = 'json' | 'mermaid' | 'plantuml'
+type DiagramModelAddition = {}
+DiagramModelAddition.element: string
+DiagramModelAddition.relations: readonly C4Relation[]
+type DiagramModelElement = {}
+DiagramModelElement.id: string
+DiagramModelElement.kind: C4ElementKind
+DiagramModelElement.label: string
+DiagramModelElement.description?: string | undefined
+DiagramModelElement.technology?: string | undefined
+DiagramModelElement.external?: boolean | undefined
+DiagramModelElement.shape?: 'database' | 'queue' | 'box' | undefined
+DiagramModelElement.parent?: string | undefined
+DiagramModelElement.relations?: readonly DiagramModelRelation[] | undefined
+type DiagramModelRelation = {}
+DiagramModelRelation.to: string
+DiagramModelRelation.label?: string | undefined
+DiagramModelRelation.technology?: string | undefined
 function parseDiagram(text: string, format: DiagramFormat) => UmlParseResult
 function writeDiagram(diagram: UmlSpec, format: DiagramFormat) => string
 ```
@@ -92,6 +125,23 @@ FileTools.t.downloadSvg: string
 FileTools.t.downloadPng: string
 FileTools.t.downloadPdf: string
 FileTools.t.imageFailed: string
+FileTools.t.model: {}
+FileTools.t.model.label: string
+FileTools.t.model.search: string
+FileTools.t.model.kind: string
+FileTools.t.model.allKinds: string
+FileTools.t.model.withRelations: string
+FileTools.t.model.add: (name: string) => string
+FileTools.t.model.inView: string
+FileTools.t.model.inViewOf: (name: string) => string
+FileTools.t.model.hint: string
+FileTools.t.model.empty: string
+FileTools.t.model.noMatch: (query: string) => string
+FileTools.t.model.added: (name: string, relations: number) => string
+FileTools.t.model.removed: (name: string) => string
+FileTools.t.model.alreadyInView: (name: string) => string
+FileTools.t.model.cannotAdd: string
+FileTools.t.model.locked: string
 FileTools.t.problems: (n: number) => string
 FileTools.t.line: (n: number) => string
 FileTools.t.severity: {}
@@ -160,6 +210,23 @@ ProblemList.t.downloadSvg: string
 ProblemList.t.downloadPng: string
 ProblemList.t.downloadPdf: string
 ProblemList.t.imageFailed: string
+ProblemList.t.model: {}
+ProblemList.t.model.label: string
+ProblemList.t.model.search: string
+ProblemList.t.model.kind: string
+ProblemList.t.model.allKinds: string
+ProblemList.t.model.withRelations: string
+ProblemList.t.model.add: (name: string) => string
+ProblemList.t.model.inView: string
+ProblemList.t.model.inViewOf: (name: string) => string
+ProblemList.t.model.hint: string
+ProblemList.t.model.empty: string
+ProblemList.t.model.noMatch: (query: string) => string
+ProblemList.t.model.added: (name: string, relations: number) => string
+ProblemList.t.model.removed: (name: string) => string
+ProblemList.t.model.alreadyInView: (name: string) => string
+ProblemList.t.model.cannotAdd: string
+ProblemList.t.model.locked: string
 ProblemList.t.problems: (n: number) => string
 ProblemList.t.line: (n: number) => string
 ProblemList.t.severity: {}
@@ -316,6 +383,8 @@ Drawing.editing.canDelete: boolean
 Drawing.editing.undo: () => void
 Drawing.editing.redo: () => void
 Drawing.editing.add: (type: UmlElementType, at?: import("@/lib/uml").UmlPoint) => void
+Drawing.editing.apply: (next: UmlSpec, message: string, select: import("@/lib/uml-edit").UmlSelection) => void
+Drawing.editing.say: React.Dispatch<React.SetStateAction<string | null>>
 Drawing.onLayoutChange: (layout: UmlLayout) => void
 Drawing.directions: readonly UmlDirection[]
 Drawing.notes?: boolean | undefined
@@ -323,12 +392,13 @@ Drawing.highlighted?: readonly string[] | undefined
 Drawing.imageRef: React.Ref<UmlDiagramHandle>
 Drawing.review?: Pick<UmlDiagramProps, 'annotations' | 'onAnnotationSelect'> | undefined
 Drawing.contextActions?: UmlContextActions | undefined
+Drawing.model?: ModelWiring | undefined
 ```
 
 ## src/components/diagram-commands.ts
 
 ```ts
-function clipboardCommands({ diagram, selection, apply, t }: CommandInput, clip: UmlClip | null, setClip: (clip: UmlClip) => void, say: (message: string) => void) => { canCopy: boolean; canPaste: boolean; copy: () => boolean; cut: () => void; paste: () => void; duplicate: () => void; duplicateOf: (what: UmlSelection) => void; }
+function clipboardCommands({ diagram, selection, apply, t, reserved }: CommandInput, clip: UmlClip | null, setClip: (clip: UmlClip) => void, say: (message: string) => void) => { canCopy: boolean; canPaste: boolean; copy: () => boolean; cut: () => void; paste: () => void; duplicate: () => void; duplicateOf: (what: UmlSelection) => void; }
 function editCommands({ diagram, selection, apply, t }: CommandInput, lastType: UmlRelationType | null, setLastType: (type: UmlRelationType) => void) => { connect: (input: AddRelationInput) => void; connectDragged: (from: string, to: string) => void; remove: (what?: UmlSelection) => void; removeMember: (id: string, index: number) => void; changeElement: (id: string, fields: UmlElementFields) => void; rename: (id: string, name: string) => void; changeRelation: (index: number, fields: UmlRelationFields) => void; reverse: (index: number) => void; }
 function layoutCommands({ diagram, selection, apply, t }: CommandInput) => { direction: UmlDirection | null; move: (layout: UmlLayout) => void; arrange: () => void; turn: (direction: UmlDirection) => void; }
 function relationCount(d: UmlSpec) => number
@@ -949,5 +1019,84 @@ function stepSummary(step: SequenceStep, name: (id: string) => string, t: Summar
 ## src/components/use-diagram-editing.ts
 
 ```ts
-function useDiagramEditing({ diagram, text, layout, write, setText, setLayout, t, }: { diagram: UmlSpec | null; text: string; layout: UmlLayout | null; write: (diagram: UmlSpec) => string; setText: (text: string) => void; setLayout: (layout: UmlLayout | null) => void; t: Messages['diagramTools']; }) => { reset: () => void; direction: import("@/lib/uml").UmlDirection | null; move: (layout: UmlLayout) => void; arrange: () => void; turn: (direction: import("@/lib/uml").UmlDirection) => void; canCopy: boolean; canPaste: boolean; copy: () => boolean; cut: () => void; paste: () => void; duplicate: () => void; duplicateOf: (what: UmlSelection) => void; changeStep: (id: string, step: import("@/lib/uml").SequenceStep) => void; moveStep: (id: string, delta: -1 | 1) => void; addSection: (id: string) => void; removeSection: (id: string, index: number) => void; connect: (input: import("@/lib/uml-edit").AddRelationInput) => void; connectDragged: (from: string, to: string) => void; remove: (what?: UmlSelection) => void; removeMember: (id: string, index: number) => void; changeElement: (id: string, fields: import("@/lib/uml-edit-fields").UmlElementFields) => void; rename: (id: string, name: string) => void; changeRelation: (index: number, fields: import("@/lib/uml-edit-fields").UmlRelationFields) => void; reverse: (index: number) => void; selection: UmlSelection; select: React.Dispatch<React.SetStateAction<UmlSelection>>; notice: string | null; nameRef: React.RefObject<NameField | null>; stepButtons: React.RefObject<Map<string, HTMLButtonElement>>; canUndo: boolean; canRedo: boolean; canDelete: boolean; undo: () => void; redo: () => void; add: (type: UmlElementType, at?: UmlPoint) => void; }
+function useDiagramEditing({ diagram, text, layout, write, setText, setLayout, t, reserved: reservedIds, }: { diagram: UmlSpec | null; text: string; layout: UmlLayout | null; write: (diagram: UmlSpec) => string; setText: (text: string) => void; setLayout: (layout: UmlLayout | null) => void; t: Messages['diagramTools']; reserved?: readonly string[] | undefined; }) => { reset: () => void; direction: import("@/lib/uml").UmlDirection | null; move: (layout: UmlLayout) => void; arrange: () => void; turn: (direction: import("@/lib/uml").UmlDirection) => void; canCopy: boolean; canPaste: boolean; copy: () => boolean; cut: () => void; paste: () => void; duplicate: () => void; duplicateOf: (what: UmlSelection) => void; changeStep: (id: string, step: import("@/lib/uml").SequenceStep) => void; moveStep: (id: string, delta: -1 | 1) => void; addSection: (id: string) => void; removeSection: (id: string, index: number) => void; connect: (input: import("@/lib/uml-edit").AddRelationInput) => void; connectDragged: (from: string, to: string) => void; remove: (what?: UmlSelection) => void; removeMember: (id: string, index: number) => void; changeElement: (id: string, fields: import("@/lib/uml-edit-fields").UmlElementFields) => void; rename: (id: string, name: string) => void; changeRelation: (index: number, fields: import("@/lib/uml-edit-fields").UmlRelationFields) => void; reverse: (index: number) => void; selection: UmlSelection; select: React.Dispatch<React.SetStateAction<UmlSelection>>; notice: string | null; nameRef: React.RefObject<NameField | null>; stepButtons: React.RefObject<Map<string, HTMLButtonElement>>; canUndo: boolean; canRedo: boolean; canDelete: boolean; undo: () => void; redo: () => void; add: (type: UmlElementType, at?: UmlPoint) => void; apply: (next: UmlSpec, message: string, select: UmlSelection) => void; say: React.Dispatch<React.SetStateAction<string | null>>; }
+```
+
+## src/components/diagram-model.ts
+
+```ts
+function addModelElement(diagram: C4Diagram, element: DiagramModelElement, options: AddModelOptions) => { diagram: C4Diagram; added: DiagramModelAddition; } | null
+type AddModelOptions = {}
+AddModelOptions.elements: readonly DiagramModelElement[]
+AddModelOptions.relations: boolean
+AddModelOptions.at?: UmlPoint | undefined
+AddModelOptions.origin?: FrameOrigin | undefined
+type DiagramModelAddition = {}
+DiagramModelAddition.element: string
+DiagramModelAddition.relations: readonly C4Relation[]
+type DiagramModelElement = {}
+DiagramModelElement.id: string
+DiagramModelElement.kind: C4ElementKind
+DiagramModelElement.label: string
+DiagramModelElement.description?: string | undefined
+DiagramModelElement.technology?: string | undefined
+DiagramModelElement.external?: boolean | undefined
+DiagramModelElement.shape?: 'database' | 'queue' | 'box' | undefined
+DiagramModelElement.parent?: string | undefined
+DiagramModelElement.relations?: readonly DiagramModelRelation[] | undefined
+type DiagramModelProps = {}
+DiagramModelProps.linked?: readonly string[] | undefined
+DiagramModelProps.onSheetOpen?: ((id: string) => void) | undefined
+DiagramModelProps.onElementOpen?: ((id: string) => void) | undefined
+DiagramModelProps.onRemoveFromView?: ((id: string) => void) | undefined
+DiagramModelProps.modelElements?: readonly DiagramModelElement[] | undefined
+DiagramModelProps.onModelElementAdd?: ((added: DiagramModelAddition) => void) | undefined
+type DiagramModelRelation = {}
+DiagramModelRelation.to: string
+DiagramModelRelation.label?: string | undefined
+DiagramModelRelation.technology?: string | undefined
+function filterModelElements(elements: readonly DiagramModelElement[], { query, kind }: ModelFilter) => DiagramModelElement[]
+type FrameOrigin = (frame: string) => UmlPoint | null
+function idsInView(diagram: UmlSpec | null) => ReadonlySet<string>
+function linkedRemoved(diagram: UmlSpec, what: UmlSelection, linked: readonly string[] | undefined) => string[]
+function modelDrawing(model: ModelWiring | undefined, { locked, relations }: { locked: boolean; relations: boolean; }) => { onModelElementDrop?: ((id: string, at: UmlPoint, origin: FrameOrigin) => void) | undefined; onRemoveFromView?: ((id: string) => void) | undefined; onElementOpen?: ((id: string) => void) | undefined; onSheetOpen?: ((id: string) => void) | undefined; linked?: readonly string[] | undefined; }
+type ModelEditing = {}
+ModelEditing.selection: UmlSelection
+ModelEditing.canCopy: boolean
+ModelEditing.apply: (next: UmlSpec, message: string, select: UmlSelection) => void
+ModelEditing.remove: (what?: UmlSelection) => void
+ModelEditing.cut: () => void
+ModelEditing.say: (message: string) => void
+type ModelFilter = {}
+ModelFilter.query: string
+ModelFilter.kind: 'all' | C4ElementKind
+function modelKinds(elements: readonly DiagramModelElement[]) => C4ElementKind[]
+type ModelWiring = {}
+ModelWiring.linked?: readonly string[] | undefined
+ModelWiring.onSheetOpen?: ((id: string) => void) | undefined
+ModelWiring.onElementOpen?: ((id: string) => void) | undefined
+ModelWiring.onRemoveFromView?: ((id: string) => void) | undefined
+ModelWiring.elements?: readonly DiagramModelElement[] | undefined
+ModelWiring.onAdd?: ((id: string, request: AddRequest) => void) | undefined
+ModelWiring.removals?: ModelRemovals | undefined
+function modelWiring(input: { diagram: UmlSpec | null; editing: ModelEditing; t: Messages['diagramEditor']['model']; }, props: DiagramModelProps) => ModelWiring
+function relationsToView(diagram: C4Diagram, element: DiagramModelElement, elements: readonly DiagramModelElement[]) => C4Relation[]
+```
+
+## src/components/diagram-model-palette.tsx
+
+```ts
+function DrawingPalette
+DrawingPalette.model: ModelWiring | undefined
+DrawingPalette.diagram: UmlSpec | null
+DrawingPalette.disabled: boolean
+DrawingPalette.relations: boolean
+DrawingPalette.onRelationsChange: (relations: boolean) => void
+function ModelPalette
+ModelPalette.elements: readonly DiagramModelElement[]
+ModelPalette.inView: ReadonlySet<string>
+ModelPalette.disabled?: boolean | undefined
+ModelPalette.relations: boolean
+ModelPalette.onRelationsChange: (relations: boolean) => void
+ModelPalette.onAdd: (id: string) => void
 ```

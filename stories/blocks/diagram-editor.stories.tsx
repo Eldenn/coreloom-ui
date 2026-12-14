@@ -1,13 +1,22 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Share2Icon } from 'lucide-react'
 import * as React from 'react'
+import { userEvent } from 'storybook/test'
 
 import { DiagramEditor } from '@/components/diagram-editor'
 import { DiagramProperties } from '@/components/diagram-properties'
 import { SequenceOutline } from '@/components/diagram-sequence'
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
 import { useCoreloomI18n } from '@/lib/i18n'
-import { type SequenceStep, toUmlJson, type UmlSpec } from '@/lib/uml'
+import { type SequenceStep, toUmlJson, umlElementIds, type UmlSpec } from '@/lib/uml'
 import type { UmlSelection } from '@/lib/uml-edit'
 import { setElementFields } from '@/lib/uml-edit-fields'
 import { addSection, moveStep, removeSection, setStep } from '@/lib/uml-edit-sequence'
@@ -24,6 +33,7 @@ import {
   sequenceText,
   usecaseText,
 } from '../components/uml-data'
+import { bankingModel, bankingViewText, linkedIn } from '../components/uml-model-data'
 
 const meta = {
   title: 'Blocks/Diagrams/Diagram editor',
@@ -272,5 +282,105 @@ export const Annotated: Story = {
     onAnnotationSelect: () => {
       // The app opens the findings of that element.
     },
+  },
+}
+
+/**
+ * A C4 view that shows elements of a model the app shares between views. The app passes
+ * `linked` (the view's ids that are model keys, worked out here from `onDiagramChange`),
+ * `modelElements` for the palette, the callbacks of the menu entries and of a double click, and
+ * a `breadcrumb`. What the editor hands back is shown under it.
+ */
+function SharedModelEditor(props: Partial<React.ComponentProps<typeof DiagramEditor>>) {
+  const [text, setText] = React.useState(bankingViewText)
+  const [linked, setLinked] = React.useState<string[]>([])
+  // Every id handed back by onRemoveFromView, in order: Delete on a selection hands back several.
+  const [removed, setRemoved] = React.useState<string[]>([])
+  const [said, setSaid] = React.useState(
+    'Right-click a box, double-click a container, or add from the palette.',
+  )
+  return (
+    <div className="grid gap-3">
+      <DiagramEditor
+        defaultView="drawing"
+        value={text}
+        onValueChange={setText}
+        onDiagramChange={(result) => {
+          setLinked(result.diagram ? linkedIn(umlElementIds(result.diagram)) : [])
+        }}
+        linked={linked}
+        modelElements={bankingModel}
+        reservedIds={bankingModel.map((e) => e.id)}
+        onModelElementAdd={(added) => {
+          setSaid(`Added ${added.element} with ${String(added.relations.length)} relations`)
+        }}
+        onSheetOpen={(id) => {
+          setSaid(`Open the sheet of ${id}`)
+        }}
+        onRemoveFromView={(id) => {
+          setSaid(`Removed ${id} from the view; the model keeps it`)
+          setRemoved((list) => [...list, id])
+        }}
+        onElementOpen={(id) => {
+          setSaid(`Open the view inside ${id}`)
+        }}
+        breadcrumb={
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink href="#context">System context</BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage>Internet banking: containers</BreadcrumbPage>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+        }
+        {...props}
+      />
+      <p role="status" data-testid="model-events" className="text-[13px] text-fg-secondary">
+        {said}
+      </p>
+      {removed.length > 0 && (
+        <p data-testid="model-removed" className="text-[13px] text-fg-secondary">
+          Removed from the view: {removed.join(', ')}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Linked elements carry a mark (its button opens their sheet); their menu has Open sheet and
+ * Remove from view, and a system or container Open detailed view, as a double click does. The
+ * Model elements palette beside the drawing adds an element with a drag or its Add button, with
+ * its relations to what's already there.
+ */
+export const SharedModel: Story = {
+  render: () => <SharedModelEditor />,
+}
+
+export const SharedModelFrench: Story = {
+  render: () => <SharedModelEditor />,
+  globals: { locale: 'fr' },
+}
+
+export const SharedModelPhone: Story = {
+  render: () => <SharedModelEditor />,
+  parameters: { viewport: { defaultViewport: 'mobile1' } },
+}
+
+/** The palette when the app's model has no elements yet. */
+export const ModelPaletteEmpty: Story = {
+  render: () => <SharedModelEditor modelElements={[]} />,
+}
+
+/** The palette narrowed by a search: an element already in the view says so. */
+export const ModelPaletteFiltered: Story = {
+  render: () => <SharedModelEditor />,
+  play: async ({ canvasElement }) => {
+    const search = canvasElement.querySelector<HTMLInputElement>('input[type="search"]')
+    if (search) await userEvent.type(search, 'react')
   },
 }

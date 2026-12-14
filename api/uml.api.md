@@ -653,6 +653,7 @@ type AddElementInput = {}
 AddElementInput.type: UmlElementType
 AddElementInput.name: string
 AddElementInput.near?: string | undefined
+AddElementInput.reserved?: ReadonlySet<string> | undefined
 function addRelation(diagram: UmlSpec, input: AddRelationInput) => UmlSpec
 type AddRelationInput = {}
 AddRelationInput.type: UmlRelationType
@@ -749,8 +750,8 @@ StepResult.id: string
 ```ts
 function canCopy(diagram: UmlSpec, selection: UmlSelection) => boolean
 function copyItems(diagram: UmlSpec, selection: UmlSelection) => UmlClip | null
-function duplicateItems(diagram: UmlSpec, selection: UmlSelection) => PasteResult
-function pasteItems(diagram: UmlSpec, clip: UmlClip, near?: string) => PasteResult
+function duplicateItems(diagram: UmlSpec, selection: UmlSelection, reserved?: ReadonlySet<string>) => PasteResult
+function pasteItems(diagram: UmlSpec, clip: UmlClip, near?: string, reserved?: ReadonlySet<string>) => PasteResult
 type PasteResult = {}
 PasteResult.diagram: UmlSpec
 PasteResult.selection: UmlSelection

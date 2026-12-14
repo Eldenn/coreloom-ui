@@ -33,6 +33,12 @@ DiagramWorkspace.height?: string | undefined
 DiagramWorkspace.highlighted?: readonly string[] | undefined
 DiagramWorkspace.contextActions?: WorkspaceContextActions | undefined
 DiagramWorkspace.className?: string | undefined
+DiagramWorkspace.onSheetOpen?: ((id: string, viewId: string) => void) | undefined
+DiagramWorkspace.onRemoveFromView?: ((id: string, viewId: string) => void) | undefined
+DiagramWorkspace.onElementOpen?: ((id: string, viewId: string) => void) | undefined
+DiagramWorkspace.modelElements?: readonly import("@/components/diagram-editor").DiagramModelElement[] | undefined
+DiagramWorkspace.onModelElementAdd?: ((added: import("@/components/diagram-editor").DiagramModelAddition, viewId: string) => void) | undefined
+DiagramWorkspace.reservedIds?: readonly string[] | undefined
 type DiagramWorkspaceImport = {}
 DiagramWorkspaceImport.title: string
 DiagramWorkspaceImport.value: string
@@ -44,6 +50,15 @@ DiagramWorkspaceItem.title: string
 DiagramWorkspaceItem.value: string
 DiagramWorkspaceItem.format: DiagramFormat
 DiagramWorkspaceItem.annotations?: readonly UmlAnnotation[] | undefined
+DiagramWorkspaceItem.linked?: readonly string[] | undefined
+DiagramWorkspaceItem.breadcrumb?: React.ReactNode
+type DiagramWorkspaceModel = {}
+DiagramWorkspaceModel.onSheetOpen?: ((id: string, viewId: string) => void) | undefined
+DiagramWorkspaceModel.onRemoveFromView?: ((id: string, viewId: string) => void) | undefined
+DiagramWorkspaceModel.onElementOpen?: ((id: string, viewId: string) => void) | undefined
+DiagramWorkspaceModel.modelElements?: readonly DiagramModelElement[] | undefined
+DiagramWorkspaceModel.onModelElementAdd?: ((added: DiagramModelAddition, viewId: string) => void) | undefined
+DiagramWorkspaceModel.reservedIds?: readonly string[] | undefined
 type DiagramWorkspaceProps = {}
 DiagramWorkspaceProps.title: string
 DiagramWorkspaceProps.onTitleChange: (title: string) => void
@@ -65,6 +80,15 @@ DiagramWorkspaceProps.height?: string | undefined
 DiagramWorkspaceProps.highlighted?: readonly string[] | undefined
 DiagramWorkspaceProps.contextActions?: WorkspaceContextActions | undefined
 DiagramWorkspaceProps.className?: string | undefined
+DiagramWorkspaceProps.onSheetOpen?: ((id: string, viewId: string) => void) | undefined
+DiagramWorkspaceProps.onRemoveFromView?: ((id: string, viewId: string) => void) | undefined
+DiagramWorkspaceProps.onElementOpen?: ((id: string, viewId: string) => void) | undefined
+DiagramWorkspaceProps.modelElements?: readonly import("@/components/diagram-editor").DiagramModelElement[] | undefined
+DiagramWorkspaceProps.onModelElementAdd?: ((added: import("@/components/diagram-editor").DiagramModelAddition, viewId: string) => void) | undefined
+DiagramWorkspaceProps.reservedIds?: readonly string[] | undefined
+type DiagramWorkspaceViewModel = {}
+DiagramWorkspaceViewModel.linked?: readonly string[] | undefined
+DiagramWorkspaceViewModel.breadcrumb?: React.ReactNode
 ```
 
 ## src/components/diagram-workspace-menu.tsx
@@ -74,4 +98,20 @@ type DiagramContextTarget = { type: 'view'; viewId: string; label: string; } | (
 function forView(contextActions: WorkspaceContextActions | undefined, viewId: string) => { contextActions?: undefined; } | { contextActions: (target: UmlContextTarget) => readonly DiagramContextAction[]; }
 function viewMenu(input: { diagrams: readonly { id: string; title: string; }[]; contextActions: WorkspaceContextActions | undefined; tools: Messages['diagramTools']; onRename: (id: string) => void; onDelete: (id: string) => void; }) => { enabled: boolean; resolve: (element: Element) => ViewTarget | null; lists: (target: ViewTarget) => { own: ({ label: string; icon: import("react").JSX.Element; onSelect: () => void; destructive?: undefined; disabled?: undefined; } | { label: string; icon: import("react").JSX.Element; destructive: boolean; disabled: boolean; onSelect: () => void; })[]; app: readonly DiagramContextAction[]; }; }
 type WorkspaceContextActions = (target: DiagramContextTarget) => readonly DiagramContextAction[]
+```
+
+## src/components/diagram-workspace-model.ts
+
+```ts
+type DiagramWorkspaceModel = {}
+DiagramWorkspaceModel.onSheetOpen?: ((id: string, viewId: string) => void) | undefined
+DiagramWorkspaceModel.onRemoveFromView?: ((id: string, viewId: string) => void) | undefined
+DiagramWorkspaceModel.onElementOpen?: ((id: string, viewId: string) => void) | undefined
+DiagramWorkspaceModel.modelElements?: readonly DiagramModelElement[] | undefined
+DiagramWorkspaceModel.onModelElementAdd?: ((added: DiagramModelAddition, viewId: string) => void) | undefined
+DiagramWorkspaceModel.reservedIds?: readonly string[] | undefined
+type DiagramWorkspaceViewModel = {}
+DiagramWorkspaceViewModel.linked?: readonly string[] | undefined
+DiagramWorkspaceViewModel.breadcrumb?: React.ReactNode
+function forViewModel(model: DiagramWorkspaceModel, view: DiagramWorkspaceViewModel & { id: string; }) => EditorModelProps
 ```
