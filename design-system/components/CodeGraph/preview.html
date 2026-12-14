@@ -1,0 +1,57 @@
+<!-- @dsCard group="Data display" height=700 subtitle="Apps, modules, links by count · status layer · list view" -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  html,body{margin:0}
+  body{background:var(--bg-1);color:var(--fg-1);font-family:var(--font-sans);}
+  #root{padding:24px 28px}
+</style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    function render() {
+      const UI = window.CoreloomUIDesignSystem_ff5f32;
+      if (!UI || !UI.CodeGraph || !window.ReactDOM) return setTimeout(render, 50);
+      const h = React.createElement;
+      const N = (key, label, kind, parent, status, badge) => ({ key, label, kind, parent, status, badge });
+      const nodes = [
+        N('app:web', 'web', 'app'),
+        N('app:api', 'api', 'app'),
+        N('app:worker', 'worker', 'app'),
+        N('db:main', 'Postgres', 'store'),
+        N('ext:stripe', 'Stripe', 'external'),
+        N('mod:orders', 'Orders', 'module', 'app:api', 'met'),
+        N('mod:billing', 'Billing', 'module', 'app:api', 'partial', '2 of 3'),
+        N('mod:accounts', 'Accounts', 'module', 'app:api', 'met'),
+        N('route:orders.create', 'POST /orders', 'route', 'mod:orders', 'met'),
+        N('entity:order', 'Order', 'entity', 'mod:orders', 'met'),
+        N('route:billing.pay', 'POST /pay', 'route', 'mod:billing', 'missing'),
+        N('table:invoices', 'invoices', 'table', 'mod:billing', 'met'),
+        N('job:billing.retry', 'retry-payments', 'job', 'mod:billing', 'unknown'),
+        N('entity:user', 'User', 'entity', 'mod:accounts', 'met'),
+      ];
+      const E = (from, to, kind, count) => ({ from, to, kind, count });
+      const edges = [
+        E('app:web', 'route:orders.create', 'calls', 3), E('app:web', 'route:billing.pay', 'calls', 2),
+        E('route:orders.create', 'entity:order', 'writes'), E('entity:order', 'entity:user', 'references'),
+        E('route:billing.pay', 'ext:stripe', 'calls'), E('route:billing.pay', 'table:invoices', 'writes'),
+        E('app:worker', 'job:billing.retry', 'runs'), E('job:billing.retry', 'ext:stripe', 'calls'),
+        E('table:invoices', 'db:main', 'stored in'), E('entity:order', 'db:main', 'stored in'), E('entity:user', 'db:main', 'stored in'),
+      ];
+      const statuses = {
+        met: { label: 'Met', tone: 'success' },
+        partial: { label: 'Partly met', tone: 'warning' },
+        missing: { label: 'Not met', tone: 'danger' },
+        unknown: { label: 'Not checked', tone: 'neutral' },
+      };
+      ReactDOM.createRoot(document.getElementById('root')).render(
+        h(UI.CodeGraph, { nodes, edges, statuses, defaultExpanded: ['app:api', 'mod:billing'], defaultSelected: 'route:billing.pay', height: 480 }),
+      );
+    }
+    render();
+  </script>
+</body>
+</html>

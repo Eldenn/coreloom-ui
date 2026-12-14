@@ -57,7 +57,6 @@ import {
   placeholder as placeholderText,
   rectangularSelection,
 } from '@codemirror/view'
-import { tags } from '@lezer/highlight'
 import * as React from 'react'
 
 import {
@@ -67,6 +66,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { CODE_TOKEN_STYLES } from '@/lib/code-token-styles'
 import { useCoreloomI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
@@ -197,46 +197,8 @@ function toOffsets(doc: CmText, diagnostics: readonly CodeEditorDiagnostic[]): D
   })
 }
 
-// Colours come from the tokens, so the editor follows the theme (and an app's own accent) with no
-// second palette to maintain. The chart blues and pinks are pulled towards the text colour so they
-// keep a 4.5:1 contrast on the code background in both themes.
-const highlightStyle = HighlightStyle.define([
-  {
-    tag: [tags.keyword, tags.controlKeyword, tags.moduleKeyword, tags.operatorKeyword, tags.self],
-    color: 'var(--color-chart-2)',
-  },
-  { tag: [tags.string, tags.special(tags.string), tags.regexp], color: 'var(--color-success)' },
-  { tag: [tags.number, tags.bool, tags.null, tags.atom, tags.unit], color: 'var(--color-warning)' },
-  {
-    tag: [tags.comment, tags.lineComment, tags.blockComment, tags.docComment],
-    color: 'var(--color-muted-foreground)',
-    fontStyle: 'italic',
-  },
-  {
-    tag: [
-      tags.function(tags.variableName),
-      tags.function(tags.propertyName),
-      tags.function(tags.definition(tags.variableName)),
-    ],
-    color: 'var(--color-info)',
-  },
-  {
-    tag: [tags.typeName, tags.className, tags.namespace, tags.standard(tags.tagName)],
-    color: 'color-mix(in oklab, var(--color-chart-4) 72%, var(--color-foreground))',
-  },
-  {
-    tag: [tags.tagName, tags.angleBracket],
-    color: 'color-mix(in oklab, var(--color-chart-5) 72%, var(--color-foreground))',
-  },
-  { tag: [tags.attributeName, tags.propertyName], color: 'var(--color-fg-secondary)' },
-  { tag: [tags.heading], color: 'var(--color-primary-text)', fontWeight: '600' },
-  { tag: tags.strong, fontWeight: '600' },
-  { tag: tags.emphasis, fontStyle: 'italic' },
-  { tag: tags.strikethrough, textDecoration: 'line-through' },
-  { tag: [tags.link, tags.url], color: 'var(--color-info)', textDecoration: 'underline' },
-  { tag: [tags.meta, tags.processingInstruction], color: 'var(--color-muted-foreground)' },
-  { tag: tags.invalid, color: 'var(--color-destructive)' },
-])
+// The token colours are shared with HighlightedCodeViewer, so code reads the same in both.
+const highlightStyle = HighlightStyle.define(CODE_TOKEN_STYLES)
 
 const theme = EditorView.theme({
   '&': {

@@ -12,7 +12,7 @@ StatusDot.*: react
 function StatusIndicator
 StatusIndicator.tone?: StatusTone | undefined
 StatusIndicator.pulse?: boolean | undefined
-StatusIndicator.variant?: 'plain' | 'pill' | undefined
+StatusIndicator.variant?: 'pill' | 'plain' | undefined
 StatusIndicator.children: React.ReactNode
 StatusIndicator.*: react
 type StatusTone = 'primary' | 'neutral' | 'success' | 'info' | 'warning' | 'danger'
