@@ -1,0 +1,23 @@
+import { Canvas, Markdown, Meta } from '@storybook/addon-docs/blocks'
+import * as Stories from '../components/code-graph.stories'
+import guide from './CodeGraph.md?raw'
+
+<Meta title="Guidelines/Data display/Code graph" />
+
+<Markdown>{guide}</Markdown>
+
+## Examples
+
+<Canvas of={Stories.System} />
+
+<Canvas of={Stories.ThreeLevels} />
+
+<Canvas of={Stories.StatusLayer} />
+
+<Canvas of={Stories.Focus} />
+
+<Canvas of={Stories.Path} />
+
+<Canvas of={Stories.ListView} />
+
+<Canvas of={Stories.KeptPositions} />

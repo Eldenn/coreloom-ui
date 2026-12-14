@@ -2255,7 +2255,8 @@
         "@coreloom/theme",
         "@coreloom/utils",
         "@coreloom/i18n",
-        "@coreloom/select"
+        "@coreloom/select",
+        "@coreloom/code-token-styles"
       ],
       "files": [
         {
@@ -2284,6 +2285,136 @@
           "type": "registry:ui"
         }
       ]
+    },
+    {
+      "name": "code-token-styles",
+      "type": "registry:lib",
+      "title": "Code token styles",
+      "description": "The colour of each kind of code token (keyword, string, comment…) from the theme tokens, shared by CodeEditor and HighlightedCodeViewer.",
+      "dependencies": ["@lezer/highlight@^1"],
+      "files": [
+        {
+          "path": "src/lib/code-token-styles.ts",
+          "type": "registry:lib"
+        }
+      ],
+      "meta": {
+        "stability": "experimental"
+      }
+    },
+    {
+      "name": "code-highlight",
+      "type": "registry:lib",
+      "title": "highlightLines()",
+      "description": "highlightLines(code, language): one Lezer parse of the whole text, answered as coloured tokens per line (TypeScript, TSX, JavaScript, JSX, JSON, CSS, HTML, Markdown, Python, SQL); each grammar loads on first use.",
+      "dependencies": [
+        "@codemirror/lang-css@^6",
+        "@codemirror/lang-html@^6",
+        "@codemirror/lang-json@^6",
+        "@codemirror/lang-markdown@^6",
+        "@codemirror/lang-python@^6",
+        "@codemirror/lang-sql@^6",
+        "@lezer/highlight@^1",
+        "@lezer/javascript@^1"
+      ],
+      "registryDependencies": ["@coreloom/code-token-styles"],
+      "files": [
+        {
+          "path": "src/lib/code-highlight.ts",
+          "type": "registry:lib"
+        }
+      ],
+      "meta": {
+        "stability": "experimental"
+      }
+    },
+    {
+      "name": "highlighted-code-viewer",
+      "type": "registry:ui",
+      "title": "HighlightedCodeViewer",
+      "description": "CodeViewer with syntax colours in CodeEditor’s colours: TypeScript, TSX, JavaScript, JSX, JSON, CSS, HTML, Markdown, Python and SQL; the grammar loads on first use, other languages stay plain text.",
+      "registryDependencies": ["@coreloom/code-viewer", "@coreloom/code-highlight"],
+      "files": [
+        {
+          "path": "src/components/ui/highlighted-code-viewer.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "stability": "experimental"
+      }
+    },
+    {
+      "name": "code-graph",
+      "type": "registry:ui",
+      "title": "CodeGraph",
+      "description": "An architecture graph made from code on a React Flow canvas: nested collapsible groups whose links merge by count, focus on a node’s links, the path between two nodes, ⌘K search, kind filters, a status layer, minimap, full screen and a list view; laid out by ELK in a Web Worker loaded as its own chunk, stable across versions through previousPositions. Bundles elkjs in its worker, used under EPL-2.0 (source: https://github.com/kieler/elkjs; see THIRD_PARTY_NOTICES.md).",
+      "dependencies": ["@xyflow/react@^12", "elkjs@^0", "lucide-react@^1"],
+      "registryDependencies": [
+        "@coreloom/theme",
+        "@coreloom/utils",
+        "@coreloom/i18n",
+        "@coreloom/use-controllable-state",
+        "@coreloom/button",
+        "@coreloom/command",
+        "@coreloom/dropdown-menu",
+        "@coreloom/kbd",
+        "@coreloom/toggle",
+        "@coreloom/toggle-group",
+        "@coreloom/spinner"
+      ],
+      "files": [
+        {
+          "path": "src/components/ui/code-graph.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "src/components/ui/code-graph-canvas.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "src/components/ui/code-graph-controls.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "src/components/ui/code-graph-hooks.ts",
+          "type": "registry:ui"
+        },
+        {
+          "path": "src/components/ui/code-graph-list.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "src/components/ui/code-graph-parts.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "src/components/ui/code-graph-model.ts",
+          "type": "registry:ui"
+        },
+        {
+          "path": "src/components/ui/code-graph-layout.ts",
+          "type": "registry:ui"
+        },
+        {
+          "path": "src/components/ui/code-graph-engine.ts",
+          "type": "registry:ui"
+        },
+        {
+          "path": "src/components/ui/code-graph-layout.worker.ts",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "stability": "experimental",
+        "thirdPartyLicenses": {
+          "elkjs": {
+            "license": "EPL-2.0",
+            "offeredAs": "EPL-2.0 OR GPL-3.0-or-later",
+            "source": "https://github.com/kieler/elkjs"
+          }
+        }
+      }
     },
     {
       "name": "ansi-output",
@@ -3619,8 +3750,13 @@
       "name": "editors",
       "type": "registry:item",
       "title": "Coreloom UI — editors",
-      "description": "The editors built on large libraries: RichTextEditor (Tiptap) and CodeEditor (CodeMirror).",
-      "registryDependencies": ["@coreloom/rich-text-editor", "@coreloom/code-editor"],
+      "description": "The editors and canvases built on large libraries: RichTextEditor (Tiptap), CodeEditor (CodeMirror), HighlightedCodeViewer (Lezer grammars) and CodeGraph (React Flow and ELK).",
+      "registryDependencies": [
+        "@coreloom/rich-text-editor",
+        "@coreloom/code-editor",
+        "@coreloom/highlighted-code-viewer",
+        "@coreloom/code-graph"
+      ],
       "dependencies": []
     },
     {

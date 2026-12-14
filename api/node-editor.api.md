@@ -291,7 +291,7 @@ type CanvasFinderItem = {}
 CanvasFinderItem.id: string
 CanvasFinderItem.label: string
 CanvasFinderItem.hint?: string | undefined
-CanvasFinderItem.section: 'notes' | 'groups' | 'nodes'
+CanvasFinderItem.section: 'nodes' | 'notes' | 'groups'
 CanvasFinderItem.icon?: React.ComponentType<{ className?: string; }> | undefined
 type CanvasGraph = {}
 CanvasGraph.nodes: { id: string; position: { x: number; y: number; }; }[]
