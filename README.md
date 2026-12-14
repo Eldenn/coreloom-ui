@@ -25,6 +25,10 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/Eldenn/coreloom-ui" alt="MIT license"></a>
 </p>
 
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="tests/__screenshots__/blocks-ai-chat--with-header-and-generative-ui--dark.png"><img src="tests/__screenshots__/blocks-ai-chat--with-header-and-generative-ui--light.png" alt="The chat block: a tool call rendered as a list of deployments, then the answer and the prompt input with its model picker" width="880"></picture>
+</p>
+
 ---
 
 - **180 components** on Radix and Tailwind CSS v4: forms and every kind of input (dates, money, phone,
@@ -57,6 +61,28 @@
 - **A starter** on Vite + TanStack Router, Query and Form, with every screen wired and no backend needed.
 - **A stable API** from 1.0: what [`VERSIONING.md`](./VERSIONING.md) covers only changes in a major
   release. Every block and the heavier components are marked experimental while they settle.
+
+## A few of the blocks
+
+<table>
+  <tr>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="tests/__screenshots__/blocks-ai-agent-teams--default--dark.png"><img src="tests/__screenshots__/blocks-ai-agent-teams--default--light.png" alt="Agent teams: a graph of agents, who delegates to whom, and the selected agent"></picture><br><sub><b>Agent teams</b></sub></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="tests/__screenshots__/blocks-developer-ide--with-terminal--dark.png"><img src="tests/__screenshots__/blocks-developer-ide--with-terminal--light.png" alt="IDE: file explorer, code editor with tabs, and a terminal"></picture><br><sub><b>IDE</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="tests/__screenshots__/blocks-developer-code-review--default--dark.png"><img src="tests/__screenshots__/blocks-developer-code-review--default--light.png" alt="Code review: a file tree and unified diffs"></picture><br><sub><b>Code review</b></sub></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="tests/__screenshots__/blocks-workflow-workflow-builder--default--dark.png"><img src="tests/__screenshots__/blocks-workflow-workflow-builder--default--light.png" alt="Workflow builder: nodes joined by edges on a canvas, with a minimap"></picture><br><sub><b>Workflow builder</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="tests/__screenshots__/blocks-inbox--default--dark.png"><img src="tests/__screenshots__/blocks-inbox--default--light.png" alt="Inbox: a list of conversations and the open thread with an internal note"></picture><br><sub><b>Inbox</b></sub></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="tests/__screenshots__/blocks-app-shell--overview--dark.png"><img src="tests/__screenshots__/blocks-app-shell--overview--light.png" alt="App shell: sidebar, breadcrumb, search and a row of stat cards"></picture><br><sub><b>App shell</b></sub></td>
+  </tr>
+</table>
+
+Every component and block, in every state, in both themes:
+[open Storybook](https://eldenn.github.io/coreloom-ui/), or try the
+[starter demo](https://eldenn.github.io/coreloom-ui/starter/). The pictures here are the visual-test
+baselines CI takes of the stories, so they follow your GitHub theme and are never out of date.
 
 ## Quick start
 
@@ -240,112 +266,18 @@ Upgrading from 0.x: [`MIGRATING.md`](./MIGRATING.md). What comes next: [`ROADMAP
 ## Develop
 
 Node and pnpm are pinned in `mise.toml` (`mise install`); pnpm is also pinned in `package.json`
-(`corepack enable`). `pnpm-workspace.yaml` only installs versions published at least 14 days ago;
-Renovate opens dependency PRs on Mondays with the same rule.
+(`corepack enable`).
 
 ```bash
 pnpm install
 pnpm storybook          # http://localhost:6006
-pnpm format             # Prettier (format:check in CI)
-pnpm lint               # ESLint, type-aware
-pnpm typecheck          # library, stories and tests
-pnpm test:unit          # Vitest
-pnpm docs:check         # guides match the props in the code
-pnpm api:report         # after changing what an item exports (api:check in CI)
-pnpm storybook:build    # then: pnpm test (Playwright)
-pnpm --dir starter build   # include the starter in pnpm test
-pnpm changeset          # describe a change for the CHANGELOG (see Release)
+pnpm lint && pnpm typecheck && pnpm test:unit
+pnpm storybook:build && pnpm test   # Playwright: accessibility, visual, interactions
 ```
 
-Every user-facing change comes with a **changeset**: run `pnpm changeset`, pick the bump (`major`, `minor` or
-`patch` as [`VERSIONING.md`](./VERSIONING.md) says) and write the entry for someone who
-installed the item, under the CHANGELOG's sections. Commit the file it creates in `.changeset/` with
-the change:
-
-```md
----
-'@coreloom/ui': minor
----
-
-### Added
-
-- `MultiSelect`: several values from a list, chips in the trigger…
-
-### Upgrading
-
-- Re-install `@coreloom/i18n` with `--overwrite` first.
-```
-
-The sections are `### Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security` and `Upgrading`;
-without one, a `patch` goes under Fixed and a `minor` under Changed. A pull request that changes what
-ships (`src/`, `registry.json`) fails the **Changesets** check without a changeset; for a change there
-that nobody installing the item would notice, add an empty one with `pnpm changeset --empty`.
-
-Adding a component: its file in `src/components/ui/`, an item in `registry.json`, a story in `stories/`, its
-guide in `stories/guidelines/`, and a test when it has behaviour.
-
-### CI
-
-Every push and pull request runs the type check, the unit tests and Playwright on the built Storybook and
-starter:
-
-- **Accessibility:** axe on every story (dark, light, four languages, two accents) and every starter screen.
-- **Visual:** a screenshot of every story in both themes, blocks also at phone width, compared with
-  `tests/__screenshots__`. Baselines come from CI's container: after an intended visual change, run the
-  **Visual baselines** workflow; it commits the new PNGs and re-runs the CI.
-- **Interactions, guidelines and starter:** keyboard and pointer behaviour, every Guidelines page, and the
-  starter end to end. The behaviour specs also run in Firefox and WebKit (Safari's engine).
-- **Install:** every item is added with `shadcn add` to a new Next.js app and to a new Vite app,
-  each then type-checked and built. In Next.js every module is imported from a Server Component; in
-  Vite, with the template's strict TypeScript settings.
-- **Security:** CodeQL on the code and the workflows (results under Security → Code scanning). Every
-  action is pinned to a commit SHA; Dependabot opens a weekly pull request to move the pins.
-
-`main` deploys to GitHub Pages only when everything passes. `build/build-site.sh` builds Storybook, the
-registry (`/r/`), the design tokens in the DTCG format (`/tokens/`), `llms.txt` and the starter demo
-(`/starter/`) twice: from the latest release at the root, and from `main` under `/next/`.
-
-### Release
-
-Releases are made with [Changesets](https://changesets.dev) by the **Release** workflow; nobody edits
-`version` or the CHANGELOG by hand.
-
-1. Pull requests merge into `main` with their changesets (`.changeset/*.md`).
-2. On every push to `main` with changesets pending, the workflow opens or updates a **Version Packages**
-   pull request: `pnpm version-packages` (`changeset version`, then `build/changelog.mjs`) bumps
-   `version` in `package.json`, writes the `## [x.y.z] - date` section of `CHANGELOG.md` from the
-   changesets — their sections merged in the house order — and deletes them. Review its wording there.
-   The section's date is the day the pull request was last updated; correct it in the pull request if
-   you merge on a later day.
-3. Merge it. The workflow then sees a version without a tag: it checks out the commit that set the
-   version, checks it against `package.json` and the CHANGELOG (`build/release-notes.mjs`), tags it
-   `vx.y.z` (as `pnpm release` / `changeset git-tag` would) and publishes a GitHub release with that
-   section as notes and the registry (`public/r/*.json`) and the tokens (`public/tokens/*.json`)
-   attached, each with a build provenance attestation. A pushed tag doesn't start other workflows,
-   so this happens in the same workflow.
-
-The release only looks at `package.json`'s version on `main`: a version that is tagged but has no
-release (a failed run, a deleted release) is released again from its tag; a version with a release is
-left alone; pending changesets don't change any of this. So **Run workflow** on `main` is always a safe
-retry.
-
-**Release candidates**, before a major (1.0 had them). While `.changeset/pre.json` exists
-(`pnpm changeset pre enter rc`), the Version Packages pull request bumps to a pre-release
-(`2.0.0-rc.0`, then `rc.1`…) and merging it publishes a GitHub pre-release with its registry
-attached, to pin and try. The site's root and the `@coreloom`
-namespace stay on the last stable release; `/next/` serves `main` as always. `pnpm changeset pre exit`,
-in a pull request, ends it: the next Version Packages pull request is the final version.
-
-`pnpm changeset status --verbose` shows the next version and the changesets that will go into it. Run
-`pnpm version-packages` yourself only to preview the CHANGELOG, and don't commit the result: the
-Version Packages pull request is where the version is bumped.
-
-The repository needs, in **Settings → Actions → General → Workflow permissions**, "Read and write
-permissions" and **Allow GitHub Actions to create and approve pull requests**. Pull requests opened and
-pushed with the workflow's own token don't run CI; to have CI on the Version Packages pull request
-(needed if `main` requires status checks), add a `CHANGESETS_TOKEN` secret: a fine-grained token (or a
-GitHub App's) with Contents and Pull requests read and write on this repository. The workflow uses it
-both to check out (the branch is pushed with the checkout's credentials) and to open the pull request.
+[`CONTRIBUTING.md`](./CONTRIBUTING.md) has the rest: every command, what CI checks, how to write a
+changeset and how releases are made. [`AGENTS.md`](./AGENTS.md) holds the rules that CI and review
+enforce, for people and coding agents alike.
 
 ## Contributing
 
