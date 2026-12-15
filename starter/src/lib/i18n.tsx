@@ -3062,8 +3062,8 @@ const en = {
   },
   changeProposal: {
     operations: 'Operations',
-    toReview: (pending: number, total: number) =>
-      pending === 0 ? 'All reviewed' : `${pending} of ${total} to review`,
+    toReview: (pending: number, pendingText: string, totalText: string) =>
+      pending === 0 ? 'All reviewed' : `${pendingText} of ${totalText} to review`,
     status: {
       pending: 'Pending',
       blocked: 'Blocked',
@@ -3082,6 +3082,9 @@ const en = {
     accept: 'Accept',
     refuse: 'Refuse',
     edit: 'Edit',
+    proposeAgain: 'Propose again',
+    /** A button's name: what it does, then the operation it does it to. */
+    actionLabel: (action: string, target: string) => `${action}: ${target}`,
     refuseRest: 'Refuse the rest',
     announce: (status: string, target: string) => `${status}: ${target}`,
     restRefused: 'The rest was refused.',
@@ -6716,8 +6719,8 @@ const fr: Messages = {
   },
   changeProposal: {
     operations: 'Opérations',
-    toReview: (pending, total) =>
-      pending === 0 ? 'Tout est revu' : `${pending} sur ${total} à revoir`,
+    toReview: (pending, pendingText, totalText) =>
+      pending === 0 ? 'Tout est revu' : `${pendingText} sur ${totalText} à revoir`,
     status: {
       pending: 'En attente',
       blocked: 'Bloquée',
@@ -6736,6 +6739,8 @@ const fr: Messages = {
     accept: 'Accepter',
     refuse: 'Refuser',
     edit: 'Modifier',
+    proposeAgain: 'Proposer à nouveau',
+    actionLabel: (action, target) => `${action} : ${target}`,
     refuseRest: 'Refuser le reste',
     announce: (status, target) => `${status} : ${target}`,
     restRefused: 'Le reste a été refusé.',

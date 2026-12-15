@@ -4,8 +4,9 @@
 // config, a catalogue), made of operations reviewed one by one: each says its type and target,
 // shows what changes (a slot, for FieldDiff), why, and the evidence as path:line places, with
 // Accept / Refuse / Edit. An operation waiting for another one is blocked, with the reason in
-// words; settled ones say accepted, refused, stale or failed. Data in, events out: the app saves
-// each decision and hands the new statuses back. All text is shown as plain text.
+// words; settled ones say accepted, refused, stale or failed, and a refused one can be proposed
+// again. Data in, events out: the app saves each decision and hands the new statuses back. All
+// text is shown as plain text, its direction controls kept inside it.
 import {
   BanIcon,
   CheckIcon,
@@ -17,84 +18,30 @@ import {
   LockIcon,
   type LucideIcon,
   PencilIcon,
+  RotateCcwIcon,
   XIcon,
 } from 'lucide-react'
 import * as React from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  type ChangeEvidence,
+  type ChangeOperation,
+  type ChangeOperationHandler,
+  type ChangeOperationState,
+  changeOperationState,
+  type ChangeOperationStatus,
+  type ChangeProposalCardProps,
+  isPending,
+  type OperationAction,
+  operationActions,
+  useAnnouncement,
+  useDecisions,
+} from '@/components/ui/change-proposal-card-model'
+import { balanceBidi, isolateBidi } from '@/lib/bidi'
 import { useCoreloomI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-
-/** Where an operation stands. Only `pending` ones offer Accept / Refuse / Edit. */
-type ChangeOperationStatus = 'pending' | 'accepted' | 'refused' | 'stale' | 'failed'
-/** What the card shows: the status, or `blocked` for a pending operation with `blockedBy`. */
-type ChangeOperationState = ChangeOperationStatus | 'blocked'
-
-/** A place in the code: `path`, and `line` when known. */
-interface ChangeEvidence {
-  path: string
-  line?: number
-  /** Where the place opens (the file on GitHub, say). Only http and https links are followed. */
-  href?: string
-}
-
-/** One operation of a proposal. Every string is shown as plain text, never as HTML or Markdown. */
-interface ChangeOperation {
-  id: string
-  /** The kind of change, as the app names it ("Add element", "Rename"). */
-  type: string
-  /** What it changes ("OrderService"). */
-  target: string
-  /** Default: pending. */
-  status?: ChangeOperationStatus
-  /** A sentence under the status: why it is stale or failed (a default is said otherwise). */
-  reason?: string
-  /** The operations to accept first, by name. Accept stays off while there are any. */
-  blockedBy?: readonly string[]
-  rationale?: string
-  evidence?: readonly ChangeEvidence[]
-  /** What changes, usually a FieldDiff. */
-  diff?: React.ReactNode
-  /** A preview of the result, such as a small diagram. */
-  preview?: React.ReactNode
-  /** Shows Edit when the card has `onEdit`. Default: true. */
-  editable?: boolean
-}
-
-/**
- * What the app does with an operation. It may return a promise: the button spins and the card's
- * buttons stay off until it settles; a rejected one is announced and changes nothing.
- */
-type ChangeOperationHandler = (operation: ChangeOperation) => unknown
-
-interface ChangeProposalCardProps {
-  /** Who proposed it, as one line of text ("deploy-bot via MCP"). */
-  author: string
-  /** When it was proposed: a Date, an ISO string or a timestamp. */
-  date?: Date | string | number
-  /** What the proposal does, in a few sentences of plain text. */
-  summary?: string
-  operations: readonly ChangeOperation[]
-  /** Shows Accept on pending operations. */
-  onAccept?: ChangeOperationHandler
-  /** Shows Refuse on pending operations. */
-  onRefuse?: ChangeOperationHandler
-  /** Shows Edit on pending operations that are `editable`; the app opens its own form. */
-  onEdit?: ChangeOperationHandler
-  /** Shows "Refuse the rest" while two operations or more are pending; gets those operations. */
-  onRefuseRest?: (operations: ChangeOperation[]) => unknown
-  /** Turns every button off, while the app saves say. Default: false. */
-  disabled?: boolean
-  className?: string
-}
-
-type OperationAction = 'accept' | 'refuse' | 'edit'
-type Pressed =
-  | { kind: 'operation'; id: string; index: number; action: OperationAction }
-  | {
-      kind: 'rest'
-    }
 
 const STATE_BADGE: Record<
   ChangeOperationState,
@@ -117,22 +64,28 @@ const NOTICE_TONE: Record<ChangeOperationState, string> = {
   failed: 'text-destructive',
 }
 
+const ACTION_BUTTON: Record<OperationAction, { icon: LucideIcon; variant: 'ghost' | 'outline' }> = {
+  refuse: { icon: XIcon, variant: 'ghost' },
+  edit: { icon: PencilIcon, variant: 'ghost' },
+  accept: { icon: CheckIcon, variant: 'outline' },
+  propose: { icon: RotateCcwIcon, variant: 'outline' },
+}
+
 const LABEL =
   'font-mono text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase'
 
-/** The state to show: a pending operation that waits for others is `blocked`. */
-function changeOperationState(
-  operation: Pick<ChangeOperation, 'status' | 'blockedBy'>,
-): ChangeOperationState {
-  const status = operation.status ?? 'pending'
-  return status === 'pending' && (operation.blockedBy?.length ?? 0) > 0 ? 'blocked' : status
-}
-
-const isPending = (operation: ChangeOperation) => (operation.status ?? 'pending') === 'pending'
-
-/** "src/orders/service.ts:42". */
-function evidencePlace(evidence: ChangeEvidence): string {
-  return evidence.line === undefined ? evidence.path : `${evidence.path}:${String(evidence.line)}`
+/**
+ * "src/orders/service.ts:42", read left to right. The path is isolated on its own: balancing its
+ * direction controls is not enough, since the digits after a right-to-left run would still be
+ * drawn inside it ("9:order_store.ts" for "order_store.ts:9").
+ */
+function EvidencePlace({ evidence }: { evidence: ChangeEvidence }) {
+  return (
+    <bdi dir="ltr">
+      <Plain>{evidence.path}</Plain>
+      {evidence.line === undefined ? null : `:${String(evidence.line)}`}
+    </bdi>
+  )
 }
 
 /** The link to follow, or null: only http and https, so content can't run a script. */
@@ -146,13 +99,9 @@ function safeHref(href: string | undefined): string | null {
   }
 }
 
-function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'then' in value &&
-    typeof value.then === 'function'
-  )
+/** Text from the app, isolated: its direction controls can't reorder what is around it. */
+function Plain({ children }: { children: string }) {
+  return <bdi>{balanceBidi(children)}</bdi>
 }
 
 function StateBadge({ state }: { state: ChangeOperationState }) {
@@ -181,7 +130,8 @@ function OperationNotice({
   let text: string | undefined
   switch (state) {
     case 'blocked': {
-      const names = operation.blockedBy ?? []
+      // Each name is isolated inside the locale's sentence, so none can turn the sentence round.
+      const names = (operation.blockedBy ?? []).map(isolateBidi)
       const list = new Intl.ListFormat(locale, { type: 'conjunction' }).format(names)
       text = t.blockedBy(list, names.length)
       break
@@ -206,7 +156,7 @@ function OperationNotice({
       )}
     >
       {state === 'blocked' && <LockIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />}
-      <span className="min-w-0">{text}</span>
+      <span className="min-w-0">{state === 'blocked' ? text : <Plain>{text}</Plain>}</span>
     </p>
   )
 }
@@ -218,7 +168,7 @@ function EvidenceList({ evidence }: { evidence: readonly ChangeEvidence[] }) {
       <p className={LABEL}>{t.evidence}</p>
       <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
         {evidence.map((item, i) => {
-          const place = evidencePlace(item)
+          const place = <EvidencePlace evidence={item} />
           const href = safeHref(item.href)
           return (
             // eslint-disable-next-line @eslint-react/no-array-index-key -- the same place may be cited twice
@@ -255,81 +205,52 @@ function BusyIcon() {
 
 interface OperationActionsProps {
   operation: ChangeOperation
+  actions: readonly OperationAction[]
   blocked: boolean
   /** The pressed button while the app saves; every button is off meanwhile. */
   busy: OperationAction | null
   locked: boolean
-  /** Ids of the operation's name and of its notice: the buttons' description. */
-  describedBy: string
-  canAccept: boolean
-  canRefuse: boolean
-  canEdit: boolean
+  /** The id of the operation's notice, when it has one: the buttons' description. */
+  describedBy: string | undefined
   act: (operation: ChangeOperation, action: OperationAction) => void
 }
 
 function OperationActions({
   operation,
+  actions,
   blocked,
   busy,
   locked,
   describedBy,
-  canAccept,
-  canRefuse,
-  canEdit,
   act,
 }: OperationActionsProps) {
   const t = useCoreloomI18n().messages.changeProposal
-  if (!canAccept && !canRefuse && !canEdit) return null
+  if (actions.length === 0) return null
+  const text = { refuse: t.refuse, edit: t.edit, accept: t.accept, propose: t.proposeAgain }
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
-      {canRefuse && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          data-action="refuse"
-          disabled={locked}
-          aria-describedby={describedBy}
-          onClick={() => {
-            act(operation, 'refuse')
-          }}
-        >
-          {busy === 'refuse' ? <BusyIcon /> : <XIcon aria-hidden />}
-          {t.refuse}
-        </Button>
-      )}
-      {canEdit && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          data-action="edit"
-          disabled={locked}
-          aria-describedby={describedBy}
-          onClick={() => {
-            act(operation, 'edit')
-          }}
-        >
-          {busy === 'edit' ? <BusyIcon /> : <PencilIcon aria-hidden />}
-          {t.edit}
-        </Button>
-      )}
-      {canAccept && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          data-action="accept"
-          disabled={locked || blocked}
-          aria-describedby={describedBy}
-          onClick={() => {
-            act(operation, 'accept')
-          }}
-        >
-          {busy === 'accept' ? <BusyIcon /> : <CheckIcon aria-hidden />}
-          {t.accept}
-        </Button>
-      )}
+      {actions.map((action) => {
+        const { icon: Icon, variant } = ACTION_BUTTON[action]
+        return (
+          <Button
+            key={action}
+            type="button"
+            variant={variant}
+            size="sm"
+            data-action={action}
+            disabled={locked || (action === 'accept' && blocked)}
+            // The target in the name: a screen reader's list of buttons tells them apart.
+            aria-label={t.actionLabel(text[action], balanceBidi(operation.target))}
+            aria-describedby={describedBy}
+            onClick={() => {
+              act(operation, action)
+            }}
+          >
+            {busy === action ? <BusyIcon /> : <Icon aria-hidden />}
+            {text[action]}
+          </Button>
+        )
+      })}
     </div>
   )
 }
@@ -338,16 +259,14 @@ interface OperationItemProps {
   operation: ChangeOperation
   busy: OperationAction | null
   locked: boolean
-  handlers: Pick<ChangeProposalCardProps, 'onAccept' | 'onRefuse' | 'onEdit'>
+  handlers: Pick<ChangeProposalCardProps, 'onAccept' | 'onRefuse' | 'onEdit' | 'onProposeAgain'>
   act: (operation: ChangeOperation, action: OperationAction) => void
 }
 
 function OperationItem({ operation, busy, locked, handlers, act }: OperationItemProps) {
   const t = useCoreloomI18n().messages.changeProposal
-  const nameId = React.useId()
   const noticeId = React.useId()
   const state = changeOperationState(operation)
-  const open = state === 'pending' || state === 'blocked'
   const evidence = operation.evidence ?? []
   // A notice is rendered for blocked, stale and failed, and for any reason the app gives.
   const hasNotice =
@@ -356,16 +275,23 @@ function OperationItem({ operation, busy, locked, handlers, act }: OperationItem
     <li
       data-slot="change-operation"
       data-state={state}
+      data-id={operation.id}
       aria-busy={busy ? true : undefined}
       className="flex min-w-0 flex-col gap-3 py-4 first:pt-0 last:pb-0"
     >
       <div className="flex min-w-0 flex-wrap items-start gap-2">
-        <p id={nameId} className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <Badge variant="outline" className="max-w-full">
-            <span className="truncate">{operation.type}</span>
+        <p className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <Badge
+            variant="outline"
+            className="h-auto max-w-full text-left break-words whitespace-normal"
+          >
+            <Plain>{operation.type}</Plain>
           </Badge>
-          <span className="min-w-0 text-[13px] font-semibold break-words text-foreground">
-            {operation.target}
+          <span
+            data-slot="change-operation-target"
+            className="min-w-0 text-[13px] font-semibold break-words text-foreground"
+          >
+            <Plain>{operation.target}</Plain>
           </span>
         </p>
         <StateBadge state={state} />
@@ -376,123 +302,26 @@ function OperationItem({ operation, busy, locked, handlers, act }: OperationItem
       {operation.rationale && (
         <div className="flex flex-col gap-1">
           <p className={LABEL}>{t.rationale}</p>
-          <p className="text-[13px] leading-5 break-words whitespace-pre-line text-fg-secondary">
-            {operation.rationale}
+          <p
+            dir="auto"
+            className="text-[13px] leading-5 break-words whitespace-pre-line text-fg-secondary"
+          >
+            {balanceBidi(operation.rationale)}
           </p>
         </div>
       )}
       {evidence.length > 0 && <EvidenceList evidence={evidence} />}
-      {open && (
-        <OperationActions
-          operation={operation}
-          blocked={state === 'blocked'}
-          busy={busy}
-          locked={locked}
-          describedBy={hasNotice ? `${nameId} ${noticeId}` : nameId}
-          canAccept={!!handlers.onAccept}
-          canRefuse={!!handlers.onRefuse}
-          canEdit={!!handlers.onEdit && operation.editable !== false}
-          act={act}
-        />
-      )}
+      <OperationActions
+        operation={operation}
+        actions={operationActions(operation, handlers)}
+        blocked={state === 'blocked'}
+        busy={busy}
+        locked={locked}
+        describedBy={hasNotice ? noticeId : undefined}
+        act={act}
+      />
     </li>
   )
-}
-
-const ROW = '[data-slot="change-operation"]'
-
-/** The first enabled button of the next pending operation, from the handled one's place on. */
-function nextPendingButton(root: HTMLElement, start: number) {
-  const rows = [...root.querySelectorAll<HTMLElement>(ROW)]
-  return [...rows.slice(start), ...rows.slice(0, start)]
-    .map((row) => row.querySelector<HTMLElement>('button:not(:disabled)'))
-    .find((button) => button !== null)
-}
-
-/** The button that was pressed, when its operation is still pending (the save failed, say). */
-function pressedButton(root: HTMLElement, pressed: Pressed) {
-  if (pressed.kind === 'rest') return root.querySelector<HTMLElement>('[data-action="refuse-rest"]')
-  const row = root.querySelectorAll<HTMLElement>(ROW)[pressed.index] as HTMLElement | undefined
-  return row?.querySelector<HTMLElement>(`[data-action="${pressed.action}"]:not(:disabled)`)
-}
-
-/**
- * Keeps focus in the card when a button goes away (its operation was decided) or turns off (while
- * the app saves). Once nothing is saving, and only if focus fell back to the page: the next
- * pending operation's first button, or the card when none is left; the pressed button again when
- * its operation is still pending.
- */
-function useFocusAfterDecision(operations: readonly ChangeOperation[], busy: Pressed | null) {
-  const rootRef = React.useRef<HTMLElement>(null)
-  const handledRef = React.useRef<Pressed | null>(null)
-  React.useEffect(() => {
-    const handled = handledRef.current
-    const root = rootRef.current
-    if (busy || !handled || !root) return
-    const decided =
-      handled.kind === 'operation'
-        ? !operations.some((o) => o.id === handled.id && isPending(o))
-        : !operations.some(isPending)
-    if (decided) handledRef.current = null
-    const active = document.activeElement
-    if (active && active !== document.body) return
-    const target = decided
-      ? nextPendingButton(root, handled.kind === 'operation' ? handled.index : 0)
-      : pressedButton(root, handled)
-    ;(target ?? root).focus()
-  }, [operations, busy])
-  return { rootRef, handledRef }
-}
-
-/** Runs the app's handlers, keeps the busy button, and says what happened. */
-function useDecisions(props: ChangeProposalCardProps) {
-  const { operations, onAccept, onRefuse, onEdit, onRefuseRest } = props
-  const [busy, setBusy] = React.useState<Pressed | null>(null)
-  const [last, setLast] = React.useState<Pressed | 'failed' | null>(null)
-  const { rootRef, handledRef } = useFocusAfterDecision(operations, busy)
-
-  const settle = (pressed: Pressed, result: unknown) => {
-    if (!isThenable(result)) return
-    setBusy(pressed)
-    void Promise.resolve(result).then(
-      () => {
-        setBusy(null)
-      },
-      () => {
-        setBusy(null)
-        setLast('failed')
-      },
-    )
-  }
-  const act = (operation: ChangeOperation, action: OperationAction) => {
-    const handler = { accept: onAccept, refuse: onRefuse, edit: onEdit }[action]
-    if (!handler) return
-    const index = operations.indexOf(operation)
-    const pressed: Pressed = { kind: 'operation', id: operation.id, index, action }
-    // Set before calling the app, which may hand the new status back straight away.
-    handledRef.current = pressed
-    if (action !== 'edit') setLast(pressed)
-    settle(pressed, handler(operation))
-  }
-  const refuseRest = () => {
-    if (!onRefuseRest) return
-    const pressed: Pressed = { kind: 'rest' }
-    handledRef.current = pressed
-    setLast(pressed)
-    settle(pressed, onRefuseRest(operations.filter(isPending)))
-  }
-  return { rootRef, busy, last, act, refuseRest }
-}
-
-/** What the card's live region says after a decision, read from the statuses the app handed back. */
-function useAnnouncement(last: Pressed | 'failed' | null, operations: readonly ChangeOperation[]) {
-  const t = useCoreloomI18n().messages.changeProposal
-  if (!last) return ''
-  if (last === 'failed') return t.failed
-  if (last.kind === 'rest') return operations.some(isPending) ? '' : t.restRefused
-  const operation = operations.find((o) => o.id === last.id)
-  if (!operation || isPending(operation)) return ''
-  return t.announce(t.status[changeOperationState(operation)], operation.target)
 }
 
 function formatDate(date: Date | string | number | undefined, locale: string) {
@@ -509,12 +338,12 @@ function formatDate(date: Date | string | number | undefined, locale: string) {
 
 function ChangeProposalCard(props: ChangeProposalCardProps) {
   const { author, date, summary, operations, onRefuseRest, disabled = false, className } = props
-  const { locale, messages } = useCoreloomI18n()
+  const { locale, messages, formatNumber } = useCoreloomI18n()
   const t = messages.changeProposal
   const authorId = React.useId()
   const dateId = React.useId()
-  const { rootRef, busy, last, act, refuseRest } = useDecisions(props)
-  const announcement = useAnnouncement(last, operations)
+  const { rootRef, busy, said, act, refuseRest } = useDecisions(props)
+  const announcement = useAnnouncement(said, operations)
   const when = formatDate(date, locale)
   const pending = operations.filter(isPending).length
   const locked = disabled || busy !== null
@@ -536,7 +365,7 @@ function ChangeProposalCard(props: ChangeProposalCardProps) {
             id={authorId}
             className="min-w-0 text-[13px] font-semibold break-words text-foreground"
           >
-            {author}
+            <Plain>{author}</Plain>
           </p>
           {when && (
             <time id={dateId} dateTime={when.iso} className="text-[12.5px] text-muted-foreground">
@@ -544,12 +373,15 @@ function ChangeProposalCard(props: ChangeProposalCardProps) {
             </time>
           )}
           <p className="ml-auto font-mono text-[11px] text-muted-foreground">
-            {t.toReview(pending, operations.length)}
+            {t.toReview(pending, formatNumber(pending), formatNumber(operations.length))}
           </p>
         </div>
         {summary && (
-          <p className="text-[13px] leading-5 break-words whitespace-pre-line text-fg-secondary">
-            {summary}
+          <p
+            dir="auto"
+            className="text-[13px] leading-5 break-words whitespace-pre-line text-fg-secondary"
+          >
+            {balanceBidi(summary)}
           </p>
         )}
       </div>
@@ -583,9 +415,10 @@ function ChangeProposalCard(props: ChangeProposalCardProps) {
           </Button>
         </div>
       )}
-      {/* One live region for the card: says each decision once the app has saved it. */}
+      {/* One live region for the card: says each decision once the app has saved it. The span is
+          new for each one, so the same sentence twice (two failed saves) is said twice. */}
       <p role="status" className="sr-only">
-        {announcement}
+        <span key={said?.seq ?? 0}>{announcement}</span>
       </p>
     </article>
   )
