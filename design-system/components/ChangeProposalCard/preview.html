@@ -1,0 +1,58 @@
+<!-- @dsCard group="Actions" height=520 subtitle="A proposed change · operations, before → after, accept, refuse, blocked by" -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  html,body{margin:0}
+  body{background:var(--bg-1);color:var(--fg-1);font-family:var(--font-sans);}
+  #root{padding:24px 28px}
+</style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    function render() {
+      const UI = window.CoreloomUIDesignSystem_ff5f32;
+      if (!UI || !UI.ChangeProposalCard || !UI.FieldDiff || !window.ReactDOM) return setTimeout(render, 50);
+      const h = React.createElement;
+      const { ChangeProposalCard, FieldDiff } = UI;
+      ReactDOM.createRoot(document.getElementById('root')).render(
+        h('div', { style: { maxWidth: 640 } },
+          h(ChangeProposalCard, {
+            author: 'deploy-bot via MCP',
+            date: '2026-10-13T14:42:00Z',
+            summary: 'Brings the Payments part of the model in line with the code.',
+            operations: [
+              {
+                id: 'add',
+                type: 'Add element',
+                target: 'Refund',
+                diff: h(FieldDiff, { fields: [{ name: 'Name', after: 'Refund' }, { name: 'Kind', after: 'Class' }] }),
+                rationale: 'app/payments/refund.ts defines a Refund class that the model does not have.',
+                evidence: [{ path: 'app/payments/refund.ts', line: 8 }],
+              },
+              {
+                id: 'relate',
+                type: 'Add relation',
+                target: 'Refund → Payment',
+                blockedBy: ['Add element Refund'],
+              },
+              {
+                id: 'rename',
+                type: 'Rename',
+                target: 'OrderRepository',
+                status: 'accepted',
+                diff: h(FieldDiff, { fields: [{ name: 'Name', before: 'OrderRepository', after: 'OrderStore' }] }),
+              },
+            ],
+            onAccept: () => {},
+            onRefuse: () => {},
+            onEdit: () => {},
+            onRefuseRest: () => {},
+          })));
+    }
+    render();
+  </script>
+</body>
+</html>

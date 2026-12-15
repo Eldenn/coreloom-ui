@@ -144,6 +144,21 @@
       ]
     },
     {
+      "name": "bidi",
+      "type": "registry:lib",
+      "title": "balanceBidi()",
+      "description": "Keeps text from someone else (an agent, another user) from reordering what is around it: Unicode direction controls it leaves open are closed, stray closers dropped; isolateBidi wraps a name for a sentence.",
+      "files": [
+        {
+          "path": "src/lib/bidi.ts",
+          "type": "registry:lib"
+        }
+      ],
+      "meta": {
+        "stability": "experimental"
+      }
+    },
+    {
       "name": "use-controllable-state",
       "type": "registry:lib",
       "title": "useControllableState()",
@@ -2191,6 +2206,56 @@
       }
     },
     {
+      "name": "change-proposal-card",
+      "type": "registry:ui",
+      "title": "ChangeProposalCard",
+      "description": "One proposal to change something people own, reviewed operation by operation: author, date and summary; each operation's type, target, a diff slot, a preview slot, rationale and path:line evidence (http and https only); Accept / Refuse / Edit, Propose again on refused ones, Refuse the rest, and Pending, Blocked (with what to accept first), Accepted, Refused, Stale and Failed said in words. Data in, events out; all text is plain text, its direction controls kept inside it.",
+      "dependencies": ["lucide-react@^1"],
+      "registryDependencies": [
+        "@coreloom/theme",
+        "@coreloom/utils",
+        "@coreloom/i18n",
+        "@coreloom/bidi",
+        "@coreloom/badge",
+        "@coreloom/button"
+      ],
+      "files": [
+        {
+          "path": "src/components/ui/change-proposal-card.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "src/components/ui/change-proposal-card-model.ts",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "stability": "experimental"
+      }
+    },
+    {
+      "name": "field-diff",
+      "type": "registry:ui",
+      "title": "FieldDiff",
+      "description": "The fields a change touches, before → after, as plain text, with an empty value shown as such (a creation, a removal); diffFields builds the list from two records.",
+      "dependencies": ["lucide-react@^1"],
+      "registryDependencies": [
+        "@coreloom/theme",
+        "@coreloom/utils",
+        "@coreloom/i18n",
+        "@coreloom/bidi"
+      ],
+      "files": [
+        {
+          "path": "src/components/ui/field-diff.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "stability": "experimental"
+      }
+    },
+    {
       "name": "timeline",
       "type": "registry:ui",
       "title": "Timeline",
@@ -3682,6 +3747,8 @@
         "@coreloom/save-status",
         "@coreloom/suggestion-list",
         "@coreloom/finding-card",
+        "@coreloom/change-proposal-card",
+        "@coreloom/field-diff",
         "@coreloom/timeline",
         "@coreloom/tree-view",
         "@coreloom/diff-viewer",

@@ -222,6 +222,8 @@ const COMPONENTS = [
   'SaveStatus',
   'SuggestionList',
   'FindingCard',
+  'ChangeProposalCard',
+  'FieldDiff',
   'DiagramCard',
   'ShareDialog',
   'AccessCodeGate',
