@@ -161,9 +161,67 @@ describe('ChangeProposalCard renders text, not markup', () => {
   it('follows only http and https evidence links; the others stay text', () => {
     const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((match) => match[1])
     expect(hrefs).toEqual(['https://github.com/acme/shop/blob/main/app/c.ts'])
-    expect(html).toContain('app/a.ts:3')
-    expect(html).toContain('app/b.ts:9')
+    expect(html).toContain('app/a.ts</bdi>:3')
+    expect(html).toContain('app/b.ts</bdi>:9')
     expect(html).toContain('rel="noreferrer noopener"')
+  })
+})
+
+describe('direction controls in the app’s text stay inside that text', () => {
+  const RLO = '\u202E'
+  const PDF = '\u202C'
+  const FSI = '\u2068'
+  const PDI = '\u2069'
+  const count = (text: string, chars: string) =>
+    (text.match(new RegExp(`[${chars}]`, 'gu')) ?? []).length
+  /** Every embedding and override is closed, every isolate too: nothing leaks past its text. */
+  const expectBalanced = (html: string) => {
+    expect(count(html, '\u202A\u202B\u202D\u202E')).toBe(count(html, PDF))
+    expect(count(html, '\u2066\u2067\u2068')).toBe(count(html, PDI))
+  }
+  const evil = `${RLO}evil`
+
+  it('isolates and closes every text of the card', () => {
+    const html = render({
+      author: `${evil} via MCP`,
+      summary: `${PDI}${evil}`,
+      operations: [
+        {
+          id: 'op',
+          type: evil,
+          target: `${evil}.ts`,
+          reason: evil,
+          rationale: evil,
+          evidence: [
+            { path: `app/${evil}.ts`, line: 3 },
+            { path: `app/${evil}.ts`, href: 'https://x.dev/a' },
+          ],
+          blockedBy: [`${PDI}${evil}`, 'Rename Order'],
+        },
+      ],
+    })
+    expectBalanced(html)
+    expect(html).toContain(`<bdi>${RLO}evil via MCP${PDF}</bdi>`)
+    expect(html).toContain(`<bdi>${RLO}evil${PDF}</bdi>`)
+    expect(html).toContain(`<bdi>${RLO}evil.ts${PDF}</bdi>`)
+    // The path is isolated apart from its line number, which stays outside its direction.
+    expect(html).toContain(`<bdi dir="ltr"><bdi>app/${RLO}evil.ts${PDF}</bdi>:3</bdi>`)
+    // The names sit in the locale's sentence: each is isolated, a stray closer is dropped.
+    expect(html).toContain(
+      `Blocked by ${FSI}${RLO}evil${PDF}${PDI} and ${FSI}Rename Order${PDI}: accept them first.`,
+    )
+    // Paragraphs take their direction from their own text.
+    expect(html).toMatch(new RegExp(`dir="auto"[^>]*>${RLO}evil${PDF}</p>`))
+  })
+
+  it('isolates FieldDiff’s names and values', () => {
+    const html = renderToStaticMarkup(
+      h(FieldDiff, { fields: [{ name: evil, before: `a${PDI}`, after: evil }] }),
+    )
+    expectBalanced(html)
+    expect(html).toContain(`<dt`)
+    expect(html).toContain(`<bdi>${RLO}evil${PDF}</bdi></dt>`)
+    expect(html).toContain('<bdi>a</bdi>')
   })
 })
 
@@ -187,7 +245,9 @@ describe('ChangeProposalCard states and actions', () => {
       expect(html).toContain(`${word}</span>`)
     expect(html).toContain('What it changes has changed since it was proposed.')
     expect(html).toContain('Couldn’t apply this change.')
-    expect(html).toContain('Blocked by Add element Refund and Rename Order: accept them first.')
+    expect(html).toContain(
+      'Blocked by \u2068Add element Refund\u2069 and \u2068Rename Order\u2069: accept them first.',
+    )
   })
 
   it('turns Accept off while blocked, and offers buttons only on pending operations', () => {
@@ -204,6 +264,16 @@ describe('ChangeProposalCard states and actions', () => {
       ...handlers,
     })
     expect(settled).not.toContain('<button')
+  })
+
+  it('offers Propose again on refused operations only, and only when wired', () => {
+    const settled: ChangeOperation[] = (['refused', 'stale', 'failed', 'accepted'] as const).map(
+      (status) => ({ ...base, id: status, status }),
+    )
+    const wired = render({ author: 'bot', operations: settled, onProposeAgain: () => undefined })
+    expect(wired.match(/data-action="propose"/g)).toHaveLength(1)
+    expect(wired).toContain('aria-label="Propose again: OrderRepository"')
+    expect(render({ author: 'bot', operations: settled, ...handlers })).not.toContain('<button')
   })
 
   it('shows only the buttons the app wires, and Refuse the rest from two pending operations', () => {

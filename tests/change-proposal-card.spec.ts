@@ -16,7 +16,23 @@ const operations = (page: Page) => proposal(page).getByRole('list', { name: 'Ope
 const operation = (page: Page, target: string) =>
   operations(page)
     .locator(':scope > li')
-    .filter({ has: page.getByText(target, { exact: true }) })
+    .filter({
+      has: page.locator('[data-slot="change-operation-target"]').getByText(target, { exact: true }),
+    })
+const received = (page: Page) => page.getByRole('list', { name: 'What the app received' })
+/** A click on the page's empty margin: nothing focusable there, so focus falls to <body>. */
+const clickOutside = async (page: Page) => {
+  await page.mouse.click(1260, 790)
+  await expect.poll(() => bodyHasFocus(page)).toBe(true)
+}
+/** The story's refetch, pressed without moving focus (as a timer or a socket would). */
+const reload = (page: Page) =>
+  page.getByRole('button', { name: 'Reload proposals' }).evaluate((button: HTMLButtonElement) => {
+    button.click()
+  })
+const bodyHasFocus = (page: Page) => page.evaluate(() => document.activeElement === document.body)
+/** A name from the app as the card puts it in a sentence: between first-strong isolates. */
+const iso = (name: string) => `\u2068${name}\u2069`
 
 test.describe('Change proposal card (Components/Actions/Change proposal card)', () => {
   test('a pending proposal shows its author, date, summary and operations', async ({ page }) => {
@@ -33,9 +49,10 @@ test.describe('Change proposal card (Components/Actions/Change proposal card)', 
     const link = refund.getByRole('link', { name: /app\/payments\/refund\.ts:8/ })
     await expect(link).toHaveAttribute('href', /refund\.ts#L8$/)
     await expect(link).toHaveAttribute('target', '_blank')
-    await expect(refund.getByRole('button', { name: 'Accept' })).toHaveAccessibleDescription(
-      /Add element\s*Refund/,
+    await expect(refund.getByRole('button', { name: 'Accept' })).toHaveAccessibleName(
+      'Accept: Refund',
     )
+    await expect(refund.getByRole('button', { name: 'Edit' })).toHaveAccessibleName('Edit: Refund')
     await expect(article.getByRole('button', { name: 'Refuse the rest' })).toBeVisible()
   })
 
@@ -43,15 +60,19 @@ test.describe('Change proposal card (Components/Actions/Change proposal card)', 
     await card(page, 'pending')
     const relation = operation(page, 'Refund → Payment')
     await expect(relation).toContainText('Blocked')
-    await expect(relation).toContainText('Blocked by Add element Refund: accept it first.')
+    await expect(relation).toContainText(
+      `Blocked by ${iso('Add element Refund')}: accept it first.`,
+    )
     const accept = relation.getByRole('button', { name: 'Accept' })
     await expect(accept).toBeDisabled()
-    await expect(accept).toHaveAccessibleDescription(/Blocked by Add element Refund/)
+    await expect(accept).toHaveAccessibleDescription(
+      `Blocked by ${iso('Add element Refund')}: accept it first.`,
+    )
     await expect(relation.getByRole('button', { name: 'Refuse' })).toBeEnabled()
 
     await card(page, 'blocked')
     await expect(proposal(page)).toContainText(
-      'Blocked by Add element Refund and Rename OrderRepository: accept them first.',
+      `Blocked by ${iso('Add element Refund')} and ${iso('Rename OrderRepository')}: accept them first.`,
     )
   })
 
@@ -69,8 +90,12 @@ test.describe('Change proposal card (Components/Actions/Change proposal card)', 
     await expect(proposal(page)).toContainText('What it changes has changed since it was proposed.')
     await expect(proposal(page)).toContainText('Couldn’t apply this change.')
     await expect(proposal(page)).toContainText('2 of 6 to review')
-    // Settled operations offer no buttons.
-    await expect(operation(page, 'Invoice').getByRole('button')).toHaveCount(0)
+    // Settled operations offer no buttons, except Propose again on a refused one.
+    const row = (state: string) => proposal(page).locator(`[data-state="${state}"]`)
+    await expect(row('refused').getByRole('button')).toHaveText(['Propose again'])
+    await expect(row('refused').getByRole('button')).toHaveAccessibleName('Propose again: Invoice')
+    for (const state of ['accepted', 'stale', 'failed'])
+      await expect(row(state).getByRole('button')).toHaveCount(0)
   })
 
   test('Accept is announced, unblocks the relation and moves focus to it', async ({ page }) => {
@@ -124,6 +149,48 @@ test.describe('Change proposal card (Components/Actions/Change proposal card)', 
     await expect(page.getByRole('status')).toHaveText('')
   })
 
+  test('Edit, a click outside, then a reload: focus stays where the person left it', async ({
+    page,
+  }) => {
+    await card(page, 'interactive')
+    await operation(page, 'OrderRepository').getByRole('button', { name: 'Edit' }).click()
+    await expect(received(page)).toContainText('edit: OrderRepository')
+    await clickOutside(page)
+    await reload(page)
+    await expect(received(page)).toContainText('reloaded')
+    await expect(
+      operation(page, 'OrderRepository').getByRole('button', { name: 'Edit' }),
+    ).not.toBeFocused()
+    await expect.poll(() => bodyHasFocus(page)).toBe(true)
+  })
+
+  test('after Accept, focus skips the buttons inside a preview', async ({ page }) => {
+    await card(page, 'interactive-with-view')
+    await operation(page, 'Refund').getByRole('button', { name: 'Accept' }).click()
+    await expect(page.getByRole('status')).toHaveText('Accepted: Refund')
+    await expect(
+      operation(page, 'Refund → Payment').getByRole('button', { name: 'Refuse' }),
+    ).toBeFocused()
+  })
+
+  test('Propose again sets a refused operation back to review, and only a refused one', async ({
+    page,
+  }) => {
+    await card(page, 'history')
+    await expect(proposal(page).getByRole('button')).toHaveCount(1)
+    await expect(operation(page, 'Invoice').getByRole('button')).toHaveCount(0)
+    await expect(operation(page, 'Refund').getByRole('button')).toHaveCount(0)
+    const again = operation(page, 'OrderRepository').getByRole('button', {
+      name: 'Propose again: OrderRepository',
+    })
+    await again.click()
+    await expect(page.getByRole('status')).toHaveText('Pending: OrderRepository')
+    await expect(operation(page, 'OrderRepository')).toContainText('Pending')
+    await expect(proposal(page).getByRole('button')).toHaveCount(0)
+    // Nothing left to press in the card: focus goes to the card, not to the page.
+    await expect(proposal(page)).toBeFocused()
+  })
+
   test('a failed save is announced, keeps the operation and gives focus back', async ({ page }) => {
     await card(page, 'save-fails')
     const accept = operation(page, 'Refund').getByRole('button', { name: 'Accept' })
@@ -132,6 +199,11 @@ test.describe('Change proposal card (Components/Actions/Change proposal card)', 
     await expect(operation(page, 'Refund')).toContainText('Pending')
     await expect(accept).toBeEnabled()
     await expect(accept).toBeFocused()
+    // Once given back, focus is the person's: a later reload doesn't pull it into the card.
+    await clickOutside(page)
+    await reload(page)
+    await expect(received(page)).toContainText('reloaded')
+    await expect.poll(() => bodyHasFocus(page)).toBe(true)
   })
 
   test('an agent’s text is shown as typed, and only http(s) evidence is a link', async ({
@@ -148,6 +220,26 @@ test.describe('Change proposal card (Components/Actions/Change proposal card)', 
     await expect(article.locator('script, img, b, i, strong, em, h1')).toHaveCount(0)
     await expect(article.getByRole('link')).toHaveCount(0)
     await expect(article).toContainText('app/orders/order_store.ts:3')
+  })
+
+  test('a right-to-left override in a path stays in the path: the line comes after it', async ({
+    page,
+  }) => {
+    await card(page, 'untrusted-text')
+    const place = page.locator('bdi[dir="ltr"]').filter({ hasText: ':9' })
+    const drawn = await place.evaluate((outer) => {
+      const path = outer.querySelector('bdi')
+      const line = [...outer.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)
+      if (!path || !line) return null
+      const range = document.createRange()
+      range.selectNodeContents(line)
+      return {
+        pathRight: path.getBoundingClientRect().right,
+        lineLeft: range.getBoundingClientRect().left,
+      }
+    })
+    expect(drawn).not.toBeNull()
+    expect(drawn?.lineLeft ?? 0).toBeGreaterThanOrEqual((drawn?.pathRight ?? 0) - 1)
   })
 
   test('ten evidence places: links for those with an address, text for the others', async ({
@@ -167,20 +259,24 @@ test.describe('Change proposal card (Components/Actions/Change proposal card)', 
     await card(page, 'french', 'fr')
     let article = page.getByRole('article', { name: /jeton-ci via MCP/ })
     await expect(article).toContainText(
-      'Bloquée par Ajouter l’élément Refund : acceptez-la d’abord.',
+      `Bloquée par ${iso('Ajouter l’élément Refund')} : acceptez-la d’abord.`,
     )
     await expect(article).toContainText('Périmée')
-    await expect(article.getByRole('button', { name: 'Accepter' }).first()).toBeEnabled()
+    await expect(
+      article.getByRole('button', { name: 'Accepter : Refund', exact: true }),
+    ).toBeEnabled()
     await expect(article.getByRole('button', { name: 'Refuser le reste' })).toBeVisible()
 
     await card(page, 'spanish', 'es')
     article = page.getByRole('article', { name: /token-ci vía MCP/ })
-    await expect(article).toContainText('Bloqueada por Añadir elemento Refund: acéptala primero.')
+    await expect(article).toContainText(
+      `Bloqueada por ${iso('Añadir elemento Refund')}: acéptala primero.`,
+    )
     await expect(article).toContainText('Rechazada')
 
     await card(page, 'german', 'de')
     article = page.getByRole('article', { name: /ci-token über MCP/ })
-    await expect(article).toContainText('Blockiert durch Element Refund hinzufügen')
+    await expect(article).toContainText(`Blockiert durch ${iso('Element Refund hinzufügen')}`)
     await expect(article).toContainText('Fehlgeschlagen')
     await expect(article.getByRole('button', { name: 'Annehmen' }).first()).toBeVisible()
   })
