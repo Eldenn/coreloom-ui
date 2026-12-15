@@ -1,0 +1,34 @@
+<!-- @dsCard group="Data display" height=260 subtitle="Fields before → after · plain text, empty values shown" -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  html,body{margin:0}
+  body{background:var(--bg-1);color:var(--fg-1);font-family:var(--font-sans);}
+  #root{padding:24px 28px}
+</style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    function render() {
+      const UI = window.CoreloomUIDesignSystem_ff5f32;
+      if (!UI || !UI.FieldDiff || !window.ReactDOM) return setTimeout(render, 50);
+      const h = React.createElement;
+      const { FieldDiff } = UI;
+      ReactDOM.createRoot(document.getElementById('root')).render(
+        h('div', { style: { maxWidth: 640 } },
+          h(FieldDiff, {
+            fields: [
+              { name: 'Name', before: 'OrderRepository', after: 'OrderStore' },
+              { name: 'Visibility', before: 'Public', after: 'Internal' },
+              { name: 'Note', before: '', after: 'Totals are computed, never stored.' },
+              { name: 'Stereotype', before: 'interface', after: null },
+            ],
+          })));
+    }
+    render();
+  </script>
+</body>
+</html>
