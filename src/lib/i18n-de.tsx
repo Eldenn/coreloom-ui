@@ -3131,8 +3131,8 @@ export const de: Messages = {
   },
   changeProposal: {
     operations: 'Änderungen',
-    toReview: (pending, total) =>
-      pending === 0 ? 'Alles geprüft' : `${pending} von ${total} zu prüfen`,
+    toReview: (pending, pendingText, totalText) =>
+      pending === 0 ? 'Alles geprüft' : `${pendingText} von ${totalText} zu prüfen`,
     status: {
       pending: 'Offen',
       blocked: 'Blockiert',
@@ -3151,6 +3151,8 @@ export const de: Messages = {
     accept: 'Annehmen',
     refuse: 'Ablehnen',
     edit: 'Bearbeiten',
+    proposeAgain: 'Erneut vorschlagen',
+    actionLabel: (action, target) => `${action}: ${target}`,
     refuseRest: 'Rest ablehnen',
     announce: (status, target) => `${status}: ${target}`,
     restRefused: 'Der Rest wurde abgelehnt.',

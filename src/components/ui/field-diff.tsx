@@ -6,6 +6,7 @@
 // alone or in ChangeProposalCard's `diff` slot; `diffFields` builds the list from two records.
 import { ArrowRightIcon } from 'lucide-react'
 
+import { balanceBidi } from '@/lib/bidi'
 import { useCoreloomI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
@@ -73,7 +74,7 @@ function Value({ value, side }: { value: FieldValue; side: 'before' | 'after' })
     >
       {/* Screen readers hear which side it is; sighted people read it from the order and arrow. */}
       <span className="sr-only">{side === 'before' ? t.beforeValue : t.afterValue} </span>
-      {empty ? t.empty : value}
+      {empty ? t.empty : <bdi>{balanceBidi(value)}</bdi>}
     </span>
   )
 }
@@ -108,7 +109,7 @@ function FieldDiff({ fields, className }: FieldDiffProps) {
             className="grid gap-1 py-1.5 first:pt-0 last:pb-0 @md:grid-cols-[minmax(6rem,11rem)_minmax(0,1fr)] @md:gap-x-3"
           >
             <dt className="min-w-0 text-[12.5px] font-medium break-words text-fg-secondary @md:pt-0.5">
-              {field.name}
+              <bdi>{balanceBidi(field.name)}</bdi>
             </dt>
             <dd className="m-0 grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-1 @md:grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)] @md:gap-x-3">
               <Value value={field.before} side="before" />

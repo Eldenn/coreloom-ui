@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import * as React from 'react'
 
+import { Button } from '@/components/ui/button'
 import {
   type ChangeEvidence,
   type ChangeOperation,
@@ -105,6 +106,7 @@ const meta = {
     onRefuse: noop,
     onEdit: noop,
     onRefuseRest: noop,
+    onProposeAgain: noop,
     disabled: false,
   },
   argTypes: {
@@ -289,7 +291,11 @@ export const UntrustedText: Story = {
         target: '# OrderStore',
         diff: <FieldDiff fields={[{ name: '<u>Name</u>', before: '`a`', after: '<img src=x>' }]} />,
         rationale: '<img src=x onerror="alert(1)"> _see_ the [code](https://example.com)',
-        evidence: [{ path: 'app/orders/order_store.ts', line: 3, href: 'javascript:alert(1)' }],
+        // The second path carries a right-to-left override (U+202E): it stays inside the path.
+        evidence: [
+          { path: 'app/orders/order_store.ts', line: 3, href: 'javascript:alert(1)' },
+          { path: 'app/orders/\u202Ests.erots_redro', line: 9 },
+        ],
       },
     ],
   },
@@ -328,6 +334,7 @@ export const ReadOnly: Story = {
     onRefuse: undefined,
     onEdit: undefined,
     onRefuseRest: undefined,
+    onProposeAgain: undefined,
     operations: [
       { ...ADD_REFUND, status: 'accepted' },
       { ...RENAME_STORE, status: 'refused' },
@@ -340,11 +347,34 @@ const wait = (ms: number) =>
     setTimeout(resolve, ms)
   })
 
-/** Wired like an app: decisions take a moment to save; the relation unblocks once Refund is in. */
-function InteractiveProposal({ failSaves = false }: { failSaves?: boolean }) {
+/** Refund with the view it lands in, drawn with its controls (zoom, full screen). */
+const ADD_REFUND_WITH_VIEW: ChangeOperation = {
+  ...ADD_REFUND,
+  preview: (
+    <UmlDiagram
+      diagram={fromMermaid(classAfterText)}
+      height={220}
+      label="Payments, after the change"
+      delta={[{ element: 'Refund', change: 'added' }]}
+    />
+  ),
+}
+
+/**
+ * Wired like an app: decisions take a moment to save; the relation unblocks once Refund is in.
+ * Reload stands for a refetch: the app hands the card a new array of the same operations.
+ */
+function InteractiveProposal({
+  failSaves = false,
+  withView = false,
+}: {
+  failSaves?: boolean
+  withView?: boolean
+}) {
   const [statuses, setStatuses] = React.useState<Record<string, ChangeOperationStatus>>({})
   const [events, setEvents] = React.useState<string[]>([])
-  const operations = [ADD_REFUND, RELATE_REFUND, RENAME_STORE].map((operation) => ({
+  const first = withView ? ADD_REFUND_WITH_VIEW : ADD_REFUND
+  const operations = [first, RELATE_REFUND, RENAME_STORE].map((operation) => ({
     ...operation,
     status: statuses[operation.id] ?? 'pending',
     blockedBy:
@@ -379,7 +409,17 @@ function InteractiveProposal({ failSaves = false }: { failSaves?: boolean }) {
           setEvents((now) => [...now, `refused the rest: ${String(rest.length)}`])
         }}
       />
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col items-start gap-1">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setEvents((now) => [...now, 'reloaded'])
+          }}
+        >
+          Reload proposals
+        </Button>
         <p className="font-mono text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
           What the app received
         </p>
@@ -402,6 +442,41 @@ export const Interactive: Story = {
 /** Saving fails: the operation stays pending and the card says so. */
 export const SaveFails: Story = {
   render: () => <InteractiveProposal failSaves />,
+}
+
+/** A preview with its own buttons: after Accept, focus goes to the next operation, not the view. */
+export const InteractiveWithView: Story = {
+  render: () => <InteractiveProposal withView />,
+}
+
+/** A settled proposal in the history: a refused operation can be proposed again. */
+function HistoryProposal() {
+  const [statuses, setStatuses] = React.useState<Record<string, ChangeOperationStatus>>({
+    [ADD_REFUND.id]: 'accepted',
+    [RENAME_STORE.id]: 'refused',
+    [REMOVE_INVOICE.id]: 'stale',
+  })
+  const operations = [ADD_REFUND, RENAME_STORE, REMOVE_INVOICE].map((operation) => ({
+    ...operation,
+    status: statuses[operation.id] ?? 'pending',
+  }))
+  return (
+    <ChangeProposalCard
+      author={AUTHOR}
+      date={DATE}
+      summary={SUMMARY}
+      operations={operations}
+      onProposeAgain={async (operation) => {
+        await wait(200)
+        setStatuses((now) => ({ ...now, [operation.id]: 'pending' }))
+      }}
+    />
+  )
+}
+
+/** History: only “Propose again”, on the refused operation; stale and accepted ones just read. */
+export const History: Story = {
+  render: () => <HistoryProposal />,
 }
 
 export const French: Story = {

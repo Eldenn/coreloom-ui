@@ -6,7 +6,8 @@ The fields a change touches, each with its value before and after, as plain text
 
 **The consumer provides** `fields` (`{ name, before?, after? }[]`: the field's name as people read it, and each value already turned into text; `''`, `null` and `undefined` are all empty) and `className`. With no fields, it says that nothing changes. `diffFields(before, after, { labels })` builds `fields` from two records: only the keys whose values differ, in the order of `before` then the keys only `after` has, named by `labels` (the key otherwise).
 
-- Values are text nodes, never HTML or Markdown: what a person or an agent typed shows as it was typed. Line breaks are kept; long values and long words wrap.
+- Values are text nodes, never HTML or Markdown: what a person or an agent typed shows as it was typed. Line breaks are kept; long values and long words wrap. Names and values are isolated (`<bdi>`) with their Unicode direction controls closed, so a right-to-left override in one value can't reorder the rest of the row.
+- The empty state reads “Empty”, dashed and in italics; a value whose text happens to be “Empty” keeps the tint of its side and no border, and screen readers hear the same word for both. Where that matters, pass empty values as `''` / `null` and let the component say it.
 - Each value says its side to screen readers (“Before: …”, “After: …”); on screen, the order, the arrow and the column names say it, and the tint only repeats it.
 - In a wide container (28rem and up) the fields line up in columns (field, before, after); in a narrow one each field stacks: name, before, arrow, after.
 - The list is a description list (`dl`): each field's name is a `dt`, its two values a `dd`. It renders no heading.
