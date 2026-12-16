@@ -42,6 +42,11 @@ interface ChangeOperation {
   preview?: React.ReactNode
   /** Shows Edit when the card has `onEdit`. Default: true. */
   editable?: boolean
+  /**
+   * Shows Propose again on a refused operation when the card has `onProposeAgain`. False when
+   * there is nothing to lift (refused in cascade, or already proposed again). Default: true.
+   */
+  resendable?: boolean
 }
 
 /**
@@ -66,7 +71,10 @@ interface ChangeProposalCardProps {
   onRefuse?: ChangeOperationHandler
   /** Shows Edit on pending operations that are `editable`; the app opens its own form. */
   onEdit?: ChangeOperationHandler
-  /** Shows "Propose again" on refused operations; the app makes them pending again. */
+  /**
+   * Shows "Propose again" on refused operations that are `resendable`; the app makes them pending
+   * again.
+   */
   onProposeAgain?: ChangeOperationHandler
   /** Shows "Refuse the rest" while two operations or more are pending; gets those operations. */
   onRefuseRest?: (operations: ChangeOperation[]) => unknown
@@ -111,7 +119,8 @@ function operationActions(
   handlers: Pick<ChangeProposalCardProps, 'onAccept' | 'onRefuse' | 'onEdit' | 'onProposeAgain'>,
 ): OperationAction[] {
   const status = statusOf(operation)
-  if (status === 'refused') return handlers.onProposeAgain ? ['propose'] : []
+  if (status === 'refused')
+    return handlers.onProposeAgain && operation.resendable !== false ? ['propose'] : []
   if (status !== 'pending') return []
   const actions: OperationAction[] = []
   if (handlers.onRefuse) actions.push('refuse')

@@ -169,6 +169,33 @@ export const Refused: Story = {
   },
 }
 
+/**
+ * Two refused operations: Refund can be proposed again; the relation, refused with the element
+ * it needs, has nothing to lift (`resendable: false`) and offers no Propose again.
+ */
+export const RefusedNotResendable: Story = {
+  args: {
+    onAccept: undefined,
+    onRefuse: undefined,
+    onEdit: undefined,
+    onRefuseRest: undefined,
+    operations: [
+      {
+        ...ADD_REFUND,
+        status: 'refused',
+        reason: 'Refused by Ana: refunds stay out of the model.',
+      },
+      {
+        ...RELATE_REFUND,
+        blockedBy: [],
+        status: 'refused',
+        reason: 'Refused with Add element Refund, which it needs.',
+        resendable: false,
+      },
+    ],
+  },
+}
+
 /** What it changes moved on since: it can't be accepted as it is. */
 export const Stale: Story = { args: { operations: [{ ...RENAME_STORE, status: 'stale' }] } }
 
