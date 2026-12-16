@@ -3130,6 +3130,7 @@ export const es: Messages = {
     actionLabel: (action, target) => `${action}: ${target}`,
     refuseRest: 'Rechazar el resto',
     announce: (status, target) => `${status}: ${target}`,
+    proposedAgain: (target) => `Propuesta de nuevo: ${target}`,
     restRefused: 'Se rechazó el resto.',
     failed: 'No se pudo guardar. Inténtalo de nuevo.',
   },

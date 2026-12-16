@@ -117,7 +117,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'One proposal to change something people own (a model, a config, a catalogue), reviewed operation by operation. The app passes `author` (one line of text), `date`, a plain-text `summary` and `operations`: each has an `id`, a `type` and a `target`, a `status` (`pending`, `accepted`, `refused`, `stale`, `failed`) with an optional `reason`, `blockedBy` (the names of the operations to accept first: Accept stays off and the reason is written out), a `diff` slot (a FieldDiff), a `preview` slot (a small diagram), a `rationale` and `evidence` (`path`, `line`, `href`; http and https only). It wires `onAccept`, `onRefuse`, `onEdit` and `onRefuseRest`, saves each decision and hands the new statuses back. Every text is shown as plain text.',
+          'One proposal to change something people own (a model, a config, a catalogue), reviewed operation by operation. The app passes `author` (one line of text), `date`, a plain-text `summary` and `operations`: each has an `id`, a `type` and a `target`, a `status` (`pending`, `accepted`, `refused`, `stale`, `failed`) with an optional `reason`, `blockedBy` (the names of the operations to accept first: Accept stays off and the reason is written out), a `diff` slot (a FieldDiff), a `preview` slot (a small diagram), a `rationale` and `evidence` (`path`, `line`, `href`; http and https only). It wires `onAccept`, `onRefuse`, `onEdit` and `onRefuseRest`, plus `onProposeAgain` on refused operations (hidden on those with `resendable: false`), saves each decision and hands the new statuses back. Every text is shown as plain text.',
       },
     },
   },
@@ -170,8 +170,8 @@ export const Refused: Story = {
 }
 
 /**
- * Two refused operations: Refund can be proposed again; the relation, refused with the element
- * it needs, has nothing to lift (`resendable: false`) and offers no Propose again.
+ * Two refused operations: Refund can be proposed again; the relation was refused in cascade with
+ * the element it needs, so it has nothing to lift (`resendable: false`) and offers no Propose again.
  */
 export const RefusedNotResendable: Story = {
   args: {
@@ -504,6 +504,45 @@ function HistoryProposal() {
 /** History: only “Propose again”, on the refused operation; stale and accepted ones just read. */
 export const History: Story = {
   render: () => <HistoryProposal />,
+}
+
+/**
+ * Propose again as an app that keeps the history: the operation stays refused, and once its
+ * refusal is lifted it has nothing left to lift (`resendable: false`).
+ */
+function LiftRefusalProposal() {
+  const [lifted, setLifted] = React.useState<readonly string[]>([])
+  const [statuses, setStatuses] = React.useState<Record<string, ChangeOperationStatus>>({
+    [ADD_REFUND.id]: 'refused',
+  })
+  const operations = [ADD_REFUND, RENAME_STORE].map((operation) => ({
+    ...operation,
+    status: statuses[operation.id] ?? 'pending',
+    resendable: !lifted.includes(operation.id),
+  }))
+  const decide = (status: ChangeOperationStatus) => async (operation: ChangeOperation) => {
+    await wait(200)
+    setStatuses((now) => ({ ...now, [operation.id]: status }))
+  }
+  return (
+    <ChangeProposalCard
+      author={AUTHOR}
+      date={DATE}
+      summary={SUMMARY}
+      operations={operations}
+      onAccept={decide('accepted')}
+      onRefuse={decide('refused')}
+      onProposeAgain={async (operation) => {
+        await wait(200)
+        setLifted((now) => [...now, operation.id])
+      }}
+    />
+  )
+}
+
+/** Propose again keeps the operation refused and lifts its refusal: the card says it was proposed again. */
+export const ProposeAgainKeepsRefused: Story = {
+  render: () => <LiftRefusalProposal />,
 }
 
 export const French: Story = {
