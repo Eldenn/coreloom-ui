@@ -15,8 +15,21 @@ pointing the namespace there in `components.json` (dependencies between items re
 the same namespace):
 
 ```json
-"registries": { "@coreloom": "https://github.com/Eldenn/coreloom-ui/releases/download/v1.2.0/{name}.json" }
+"registries": { "@coreloom": "https://github.com/Eldenn/coreloom-ui/releases/download/v1.3.0/{name}.json" }
 ```
+
+## [1.3.0] - 2026-12-16
+
+### Added
+
+- **ChangeProposalCard**: an operation can set `resendable: false` to show no "Propose again" when it is refused, even when the card has `onProposeAgain` (for an operation refused in cascade, or whose refusal was already lifted). Default `true`: nothing changes for current users. When `onProposeAgain` keeps the operation refused and sets `resendable: false`, the card announces "Proposed again: Refund" and moves focus on as after any other decision.
+- **i18n**: `changeProposal.proposedAgain(target)`, in English, French, Spanish and German.
+- **NodeEditor**: `runnable={false}` for a graph your app writes down but never runs (a procedure, a method): no Input and Output tabs, no sample data, no "Test node", nothing to disable.
+- **NodeEditor**: `issues` shows your app's own problems (`{ nodeId, message }[]`) on the card, in the panel and in the toolbar's count, next to the editor's.
+
+### Upgrading
+
+- ChangeProposalCard reads a new string (`changeProposal.proposedAgain`): when you update the card, re-install `@coreloom/i18n` (and `@coreloom/i18n-es` / `@coreloom/i18n-de` if you use them) with `--overwrite`. With your own messages object, add `changeProposal.proposedAgain`.
 
 ## [1.2.0] - 2026-12-15
 
@@ -1342,6 +1355,7 @@ Gauge: the number, label and status now sit on the ring's center and stay inside
   the blocks `app-shell`, `auth`, `settings`, `marketing` and `docs`.
 - Storybook with a theme switch and the accessibility panel, published on GitHub Pages.
 
+[1.3.0]: https://github.com/Eldenn/coreloom-ui/releases/tag/v1.3.0
 [1.2.0]: https://github.com/Eldenn/coreloom-ui/releases/tag/v1.2.0
 [1.1.0]: https://github.com/Eldenn/coreloom-ui/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Eldenn/coreloom-ui/releases/tag/v1.0.0
