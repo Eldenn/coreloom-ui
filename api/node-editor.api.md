@@ -32,6 +32,8 @@ NodeEditor.onSelectedChange?: ((id: string | null) => void) | undefined
 NodeEditor.readOnly?: boolean | undefined
 NodeEditor.inspector?: boolean | undefined
 NodeEditor.showIssues?: boolean | undefined
+NodeEditor.issues?: { nodeId: string; message: string; }[] | undefined
+NodeEditor.runnable?: boolean | undefined
 NodeEditor.actions?: React.ReactNode
 NodeEditor.minimap?: boolean | undefined
 NodeEditor.height?: number | undefined
@@ -53,6 +55,8 @@ NodeEditorProps.onSelectedChange?: ((id: string | null) => void) | undefined
 NodeEditorProps.readOnly?: boolean | undefined
 NodeEditorProps.inspector?: boolean | undefined
 NodeEditorProps.showIssues?: boolean | undefined
+NodeEditorProps.issues?: { nodeId: string; message: string; }[] | undefined
+NodeEditorProps.runnable?: boolean | undefined
 NodeEditorProps.actions?: React.ReactNode
 NodeEditorProps.minimap?: boolean | undefined
 NodeEditorProps.height?: number | undefined
@@ -79,8 +83,9 @@ NodeInspector.workflow: Workflow
 NodeInspector.node: WorkflowNode
 NodeInspector.kinds: readonly NodeKind[]
 NodeInspector.run?: NodeRun | undefined
-NodeInspector.issues: WorkflowIssue[]
+NodeInspector.issues: NodeIssue[]
 NodeInspector.readOnly: boolean
+NodeInspector.runnable?: boolean | undefined
 NodeInspector.onChange: (next: Workflow, announce?: string) => void
 NodeInspector.onDelete: () => void
 NodeInspector.onDuplicate?: (() => void) | undefined

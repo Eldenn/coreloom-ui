@@ -789,6 +789,18 @@ function validateWorkflow(wf: Workflow, kinds: readonly NodeKind[]): WorkflowIss
   return issues
 }
 
+/** A problem the app found itself, already a sentence. */
+interface AppIssue {
+  nodeId: string
+  code: 'app'
+  message: string
+}
+
+type NodeIssue = WorkflowIssue | AppIssue
+
+const issueKey = (i: NodeIssue) =>
+  `${i.code}-${'port' in i ? i.port : ''}${'message' in i ? i.message : ''}`
+
 const RUN = {
   running: { icon: Loader2Icon, className: 'text-primary-text', spin: true },
   waiting: { icon: ClockIcon, className: 'text-muted-foreground', spin: false },
@@ -1354,7 +1366,310 @@ function FieldControl({
   }
 }
 
-/** The settings and connections of one node. */
+/** Where one node's connections come from and go to, and a list to make new ones. */
+function NodeConnections({
+  workflow,
+  node,
+  kinds,
+  readOnly,
+  onChange,
+}: {
+  workflow: Workflow
+  node: WorkflowNode
+  kinds: readonly NodeKind[]
+  readOnly: boolean
+  onChange: (next: Workflow, announce?: string) => void
+}) {
+  const t = useCoreloomI18n().messages.nodeEditor
+  const baseId = React.useId()
+  const map = kindMap(kinds)
+  const kind = map.get(node.type)
+  const name = displayName(node, kind)
+  const { inputs, outputs } = nodePorts(kind, node.data)
+  const nameOf = (id: string) => {
+    const n = workflow.nodes.find((x) => x.id === id)
+    return n ? displayName(n, map.get(n.type)) : id
+  }
+  const outgoing = (port: string) =>
+    workflow.edges.filter((e) => e.source === node.id && sourcePortOf(e, map, workflow) === port)
+  const incoming = workflow.edges.filter((e) => e.target === node.id)
+  const targets = workflow.nodes.filter((n) => {
+    if (n.id === node.id) return false
+    return nodePorts(map.get(n.type), n.data).inputs.length > 0
+  })
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="m-0 font-mono text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+        {t.connections}
+      </p>
+      {inputs.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <p className="m-0 text-[12.5px] font-medium text-fg-secondary">{t.comesFrom}</p>
+          {incoming.length ? (
+            <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+              {incoming.map((e) => (
+                <ConnectionChip
+                  key={e.id}
+                  label={nameOf(e.source)}
+                  removeLabel={t.removeConnection(nameOf(e.source), name)}
+                  readOnly={readOnly}
+                  onRemove={() => {
+                    onChange(
+                      removeEdges(workflow, [e.id]),
+                      t.announce.disconnected(nameOf(e.source), name),
+                    )
+                  }}
+                />
+              ))}
+            </ul>
+          ) : (
+            <p className="m-0 text-[12.5px] text-muted-foreground">{t.noConnection}</p>
+          )}
+        </div>
+      )}
+      {outputs.map((p) => {
+        const out = outgoing(p.id)
+        const options = targets.filter((n) => !out.some((e) => e.target === n.id))
+        const selectId = `${baseId}-to-${p.id}`
+        return (
+          <div key={p.id} className="flex flex-col gap-1.5">
+            <p id={`${selectId}-label`} className="m-0 text-[12.5px] font-medium text-fg-secondary">
+              {outputs.length > 1 ? t.outputTo(p.label ?? p.id) : t.goesTo}
+            </p>
+            {out.length > 0 && (
+              <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+                {out.map((e) => (
+                  <ConnectionChip
+                    key={e.id}
+                    label={nameOf(e.target)}
+                    removeLabel={t.removeConnection(name, nameOf(e.target))}
+                    readOnly={readOnly}
+                    onRemove={() => {
+                      onChange(
+                        removeEdges(workflow, [e.id]),
+                        t.announce.disconnected(name, nameOf(e.target)),
+                      )
+                    }}
+                  />
+                ))}
+              </ul>
+            )}
+            {!readOnly && options.length > 0 && (
+              <Select
+                value=""
+                onValueChange={(target) => {
+                  onChange(
+                    connectNodes(workflow, { source: node.id, sourcePort: p.id, target }, kinds),
+                    t.announce.connected(name, nameOf(target)),
+                  )
+                }}
+              >
+                <SelectTrigger
+                  size="sm"
+                  className="w-full"
+                  aria-labelledby={`${selectId}-label ${selectId}`}
+                  id={selectId}
+                >
+                  <SelectValue placeholder={t.connectTo} />
+                </SelectTrigger>
+                <SelectContent>
+                  {options.map((n) => (
+                    <SelectItem key={n.id} value={n.id}>
+                      {displayName(n, map.get(n.type))}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {readOnly && out.length === 0 && (
+              <p className="m-0 text-[12.5px] text-muted-foreground">{t.noConnection}</p>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** What to fix on one node, but for its fields, which say it themselves. */
+function NodeIssues({
+  issues,
+  node,
+  workflow,
+  kinds,
+}: {
+  issues: NodeIssue[]
+  node: WorkflowNode
+  workflow: Workflow
+  kinds: readonly NodeKind[]
+}) {
+  const issueText = useIssueText(kinds)
+  const own = issues.filter(
+    (i) => i.nodeId === node.id && i.code !== 'required' && i.code !== 'invalid',
+  )
+  if (!own.length) return null
+  return (
+    <ul className="m-0 flex list-none flex-col gap-1 rounded-md bg-warning-subtle p-2.5 text-[12.5px] text-foreground">
+      {own.map((i) => (
+        <li key={issueKey(i)} className="flex items-start gap-1.5">
+          <CircleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-warning" />
+          {issueText(i, workflow)}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** The settings and connections of one node, and what can be done with it. */
+function NodeSettings({
+  workflow,
+  node,
+  kinds,
+  issues,
+  readOnly,
+  runnable,
+  onChange,
+  onDelete,
+  onDuplicate,
+}: {
+  workflow: Workflow
+  node: WorkflowNode
+  kinds: readonly NodeKind[]
+  issues: NodeIssue[]
+  readOnly: boolean
+  runnable: boolean
+  onChange: (next: Workflow, announce?: string) => void
+  onDelete: () => void
+  onDuplicate?: (() => void) | undefined
+}) {
+  const t = useCoreloomI18n().messages.nodeEditor
+  const baseId = React.useId()
+  const map = kindMap(kinds)
+  const kind = map.get(node.type)
+  const data = node.data ?? EMPTY
+  const name = displayName(node, kind)
+  const atMax =
+    kind?.max !== undefined && workflow.nodes.filter((n) => n.type === node.type).length >= kind.max
+  const removable = kind?.removable !== false
+  return (
+    <div className="flex flex-col gap-5">
+      <NodeIssues issues={issues} node={node} workflow={workflow} kinds={kinds} />
+
+      <FieldGroup className="gap-4">
+        <Field>
+          <FieldLabel htmlFor={`${baseId}-name`}>{t.name}</FieldLabel>
+          <Input
+            id={`${baseId}-name`}
+            value={node.name ?? ''}
+            placeholder={kind?.label}
+            readOnly={readOnly}
+            autoComplete="off"
+            onChange={(e) => {
+              onChange(updateNode(workflow, node.id, { name: e.target.value || undefined }, kinds))
+            }}
+          />
+        </Field>
+        {(kind?.fields ?? []).map((f) => {
+          const id = `${baseId}-f-${f.name}`
+          const missing = f.required === true && isFieldEmpty(f, data[f.name])
+          const wrong = !missing && isFieldInvalid(f, data[f.name])
+          const grouped = f.type === 'conditions' || f.type === 'keyValue'
+          const described =
+            [f.description ? `${id}-desc` : '', missing || wrong ? `${id}-err` : '']
+              .filter(Boolean)
+              .join(' ') || undefined
+          const control = (
+            <FieldControl
+              field={f}
+              id={id}
+              labelId={`${id}-label`}
+              describedBy={described}
+              invalid={missing || wrong}
+              data={data}
+              readOnly={readOnly}
+              onChange={(v) => {
+                onChange(updateNode(workflow, node.id, { data: { ...data, [f.name]: v } }, kinds))
+              }}
+            />
+          )
+          return f.type === 'switch' ? (
+            <Field key={f.name} orientation="horizontal">
+              {control}
+              <div className="flex flex-col gap-0.5">
+                <FieldLabel id={`${id}-label`} htmlFor={id}>
+                  {f.label}
+                </FieldLabel>
+                {f.description && (
+                  <FieldDescription id={`${id}-desc`}>{f.description}</FieldDescription>
+                )}
+              </div>
+            </Field>
+          ) : (
+            <Field key={f.name}>
+              <FieldLabel id={`${id}-label`} htmlFor={grouped ? undefined : id}>
+                {f.label}
+                {f.required && <span className="sr-only"> ({t.requiredMark})</span>}
+              </FieldLabel>
+              {control}
+              {f.description && (
+                <FieldDescription id={`${id}-desc`}>{f.description}</FieldDescription>
+              )}
+              {missing || wrong ? (
+                <p id={`${id}-err`} className="m-0 text-[11px] text-destructive">
+                  {missing ? t.required : t.invalidJson}
+                </p>
+              ) : null}
+            </Field>
+          )
+        })}
+      </FieldGroup>
+
+      <NodeConnections
+        workflow={workflow}
+        node={node}
+        kinds={kinds}
+        readOnly={readOnly}
+        onChange={onChange}
+      />
+
+      {!readOnly && (
+        <div className="flex flex-wrap gap-2 border-t border-border-subtle pt-4">
+          {onDuplicate && (
+            <Button variant="outline" size="sm" disabled={atMax} onClick={onDuplicate}>
+              <CopyIcon aria-hidden />
+              {t.duplicate}
+            </Button>
+          )}
+          {runnable && (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-keyshortcuts="D"
+              aria-pressed={node.disabled === true}
+              onClick={() => {
+                onChange(
+                  updateNode(workflow, node.id, { disabled: !node.disabled }, kinds),
+                  node.disabled ? t.announce.enabled(name) : t.announce.disabled(name),
+                )
+              }}
+            >
+              <PowerOffIcon aria-hidden />
+              {t.disable}
+            </Button>
+          )}
+          {removable && (
+            <Button variant="destructive" size="sm" onClick={onDelete}>
+              <Trash2Icon aria-hidden />
+              {t.remove}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** One node: its settings and connections, and what it last received and gave. */
 function NodeInspector({
   workflow,
   node,
@@ -1362,6 +1677,7 @@ function NodeInspector({
   run,
   issues,
   readOnly,
+  runnable = true,
   onChange,
   onDelete,
   onDuplicate,
@@ -1373,8 +1689,10 @@ function NodeInspector({
   node: WorkflowNode
   kinds: readonly NodeKind[]
   run?: NodeRun | undefined
-  issues: WorkflowIssue[]
+  issues: NodeIssue[]
   readOnly: boolean
+  /** False for a graph the app doesn't run: no Input, Output or "Disable". */
+  runnable?: boolean
   onChange: (next: Workflow, announce?: string) => void
   onDelete: () => void
   onDuplicate?: () => void
@@ -1388,29 +1706,10 @@ function NodeInspector({
   const baseId = React.useId()
   const map = kindMap(kinds)
   const kind = map.get(node.type)
-  const data = node.data ?? EMPTY
   const name = displayName(node, kind)
-  const { inputs, outputs } = nodePorts(kind, data)
-  const nameOf = (id: string) => {
-    const n = workflow.nodes.find((x) => x.id === id)
-    return n ? displayName(n, map.get(n.type)) : id
-  }
+  const { inputs } = nodePorts(kind, node.data)
   const Icon = kind?.icon ?? WorkflowIcon
   const Run = run ? RUN[run.status] : null
-  const issueText = useIssueText(kinds)
-  const nodeIssues = issues.filter(
-    (i) => i.nodeId === node.id && i.code !== 'required' && i.code !== 'invalid',
-  )
-  const outgoing = (port: string) =>
-    workflow.edges.filter((e) => e.source === node.id && sourcePortOf(e, map, workflow) === port)
-  const incoming = workflow.edges.filter((e) => e.target === node.id)
-  const targets = workflow.nodes.filter((n) => {
-    if (n.id === node.id) return false
-    return nodePorts(map.get(n.type), n.data).inputs.length > 0
-  })
-  const atMax =
-    kind?.max !== undefined && workflow.nodes.filter((n) => n.type === node.type).length >= kind.max
-  const removable = kind?.removable !== false
   const [tab, setTab] = React.useState('settings')
   const testing = run?.status === 'running'
   const runOutput = run?.output
@@ -1433,6 +1732,19 @@ function NodeInspector({
   const openSettingsOnDrag = (e: React.DragEvent) => {
     if (tab !== 'settings' && e.dataTransfer.types.includes('text/plain')) setTab('settings')
   }
+  const settings = (
+    <NodeSettings
+      workflow={workflow}
+      node={node}
+      kinds={kinds}
+      issues={issues}
+      readOnly={readOnly}
+      runnable={runnable}
+      onChange={onChange}
+      onDelete={onDelete}
+      onDuplicate={onDuplicate}
+    />
+  )
 
   return (
     <div data-slot="node-inspector" className={cn('flex min-w-0 flex-col gap-4 p-4', className)}>
@@ -1485,339 +1797,128 @@ function NodeInspector({
         </div>
       ) : null}
 
-      <Tabs value={tab} onValueChange={setTab} className="gap-4">
-        <TabsList
-          variant="line"
-          className="w-full justify-start gap-4 border-b border-border-subtle"
-        >
-          <TabsTrigger value="settings" onDragEnter={openSettingsOnDrag}>
-            {t.settingsTab}
-          </TabsTrigger>
-          <TabsTrigger value="input">{t.inputTab}</TabsTrigger>
-          <TabsTrigger value="output">{t.outputTab}</TabsTrigger>
-        </TabsList>
-        <TabsContent value="input" className="outline-none">
-          {input === undefined ? (
-            <p className="m-0 text-[12.5px] text-muted-foreground">
-              {inputs.length ? t.noInput : t.noInputTrigger}
-            </p>
-          ) : (
-            <div className="flex flex-col gap-1.5">
-              {!readOnly && <p className="m-0 text-[12px] text-muted-foreground">{t.dragHint}</p>}
-              <DataView value={input} draggable={!readOnly} />
-            </div>
-          )}
-        </TabsContent>
-        <TabsContent value="output" className="flex flex-col gap-3 outline-none">
-          {sample !== null ? (
-            <Field>
-              <FieldLabel htmlFor={sampleId}>{t.sample.label}</FieldLabel>
-              <Textarea
-                id={sampleId}
-                value={sample}
-                rows={8}
-                spellCheck={false}
-                className="font-mono text-[12.5px] leading-5"
-                aria-invalid={sampleError ? true : undefined}
-                aria-describedby={`${sampleId}-hint`}
-                onChange={(e) => {
-                  setSample(e.target.value)
-                }}
-              />
-              <FieldDescription id={`${sampleId}-hint`}>
-                {sampleError ? t.invalidJson : t.sample.hint}
-              </FieldDescription>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  disabled={sampleError !== null}
-                  onClick={() => {
-                    const text = sample.trim()
-                    pin(text ? (JSON.parse(text) as unknown) : undefined)
-                    setSample(null)
-                  }}
-                >
-                  {t.sample.save}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setSample(null)
-                  }}
-                >
-                  {t.sample.cancel}
-                </Button>
-              </div>
-            </Field>
-          ) : (
-            <>
-              {showingPinned && (
-                <p className="m-0 flex items-center gap-1.5 text-[12.5px] text-primary-text">
-                  <PinIcon aria-hidden className="size-3.5 shrink-0" />
-                  {t.sample.showing}
-                </p>
-              )}
-              {output === undefined ? (
-                <p className="m-0 text-[12.5px] text-muted-foreground">
-                  {onTest ? t.noOutputTest : t.noOutput}
-                </p>
-              ) : (
-                <DataView value={output} />
-              )}
-              {!readOnly && (
-                <div className="flex flex-wrap gap-2">
-                  {runOutput !== undefined && node.pinned === undefined && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        pin(structuredClone(runOutput))
-                      }}
-                    >
-                      <PinIcon aria-hidden />
-                      {t.sample.pin}
-                    </Button>
-                  )}
-                  <Button variant="outline" size="sm" onClick={editSample}>
-                    {node.pinned !== undefined ? t.sample.edit : t.sample.add}
-                  </Button>
-                  {node.pinned !== undefined && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        pin(undefined)
-                      }}
-                    >
-                      <PinOffIcon aria-hidden />
-                      {t.sample.unpin}
-                    </Button>
-                  )}
-                </div>
-              )}
-            </>
-          )}
-        </TabsContent>
-        <TabsContent value="settings" className="flex flex-col gap-5 outline-none">
-          {nodeIssues.length > 0 && (
-            <ul className="m-0 flex list-none flex-col gap-1 rounded-md bg-warning-subtle p-2.5 text-[12.5px] text-foreground">
-              {nodeIssues.map((i) => (
-                <li
-                  key={`${i.code}-${'port' in i ? i.port : ''}`}
-                  className="flex items-start gap-1.5"
-                >
-                  <CircleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-warning" />
-                  {issueText(i, workflow)}
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <FieldGroup className="gap-4">
-            <Field>
-              <FieldLabel htmlFor={`${baseId}-name`}>{t.name}</FieldLabel>
-              <Input
-                id={`${baseId}-name`}
-                value={node.name ?? ''}
-                placeholder={kind?.label}
-                readOnly={readOnly}
-                autoComplete="off"
-                onChange={(e) => {
-                  onChange(
-                    updateNode(workflow, node.id, { name: e.target.value || undefined }, kinds),
-                  )
-                }}
-              />
-            </Field>
-            {(kind?.fields ?? []).map((f) => {
-              const id = `${baseId}-f-${f.name}`
-              const missing = f.required === true && isFieldEmpty(f, data[f.name])
-              const wrong = !missing && isFieldInvalid(f, data[f.name])
-              const grouped = f.type === 'conditions' || f.type === 'keyValue'
-              const described =
-                [f.description ? `${id}-desc` : '', missing || wrong ? `${id}-err` : '']
-                  .filter(Boolean)
-                  .join(' ') || undefined
-              const control = (
-                <FieldControl
-                  field={f}
-                  id={id}
-                  labelId={`${id}-label`}
-                  describedBy={described}
-                  invalid={missing || wrong}
-                  data={data}
-                  readOnly={readOnly}
-                  onChange={(v) => {
-                    onChange(
-                      updateNode(workflow, node.id, { data: { ...data, [f.name]: v } }, kinds),
-                    )
-                  }}
-                />
-              )
-              return f.type === 'switch' ? (
-                <Field key={f.name} orientation="horizontal">
-                  {control}
-                  <div className="flex flex-col gap-0.5">
-                    <FieldLabel id={`${id}-label`} htmlFor={id}>
-                      {f.label}
-                    </FieldLabel>
-                    {f.description && (
-                      <FieldDescription id={`${id}-desc`}>{f.description}</FieldDescription>
-                    )}
-                  </div>
-                </Field>
-              ) : (
-                <Field key={f.name}>
-                  <FieldLabel id={`${id}-label`} htmlFor={grouped ? undefined : id}>
-                    {f.label}
-                    {f.required && <span className="sr-only"> ({t.requiredMark})</span>}
-                  </FieldLabel>
-                  {control}
-                  {f.description && (
-                    <FieldDescription id={`${id}-desc`}>{f.description}</FieldDescription>
-                  )}
-                  {missing || wrong ? (
-                    <p id={`${id}-err`} className="m-0 text-[11px] text-destructive">
-                      {missing ? t.required : t.invalidJson}
-                    </p>
-                  ) : null}
-                </Field>
-              )
-            })}
-          </FieldGroup>
-
-          <div className="flex flex-col gap-3">
-            <p className="m-0 font-mono text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
-              {t.connections}
-            </p>
-            {inputs.length > 0 && (
+      {runnable ? (
+        <Tabs value={tab} onValueChange={setTab} className="gap-4">
+          <TabsList
+            variant="line"
+            className="w-full justify-start gap-4 border-b border-border-subtle"
+          >
+            <TabsTrigger value="settings" onDragEnter={openSettingsOnDrag}>
+              {t.settingsTab}
+            </TabsTrigger>
+            <TabsTrigger value="input">{t.inputTab}</TabsTrigger>
+            <TabsTrigger value="output">{t.outputTab}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="input" className="outline-none">
+            {input === undefined ? (
+              <p className="m-0 text-[12.5px] text-muted-foreground">
+                {inputs.length ? t.noInput : t.noInputTrigger}
+              </p>
+            ) : (
               <div className="flex flex-col gap-1.5">
-                <p className="m-0 text-[12.5px] font-medium text-fg-secondary">{t.comesFrom}</p>
-                {incoming.length ? (
-                  <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-                    {incoming.map((e) => (
-                      <ConnectionChip
-                        key={e.id}
-                        label={nameOf(e.source)}
-                        removeLabel={t.removeConnection(nameOf(e.source), name)}
-                        readOnly={readOnly}
-                        onRemove={() => {
-                          onChange(
-                            removeEdges(workflow, [e.id]),
-                            t.announce.disconnected(nameOf(e.source), name),
-                          )
-                        }}
-                      />
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="m-0 text-[12.5px] text-muted-foreground">{t.noConnection}</p>
-                )}
+                {!readOnly && <p className="m-0 text-[12px] text-muted-foreground">{t.dragHint}</p>}
+                <DataView value={input} draggable={!readOnly} />
               </div>
             )}
-            {outputs.map((p) => {
-              const out = outgoing(p.id)
-              const options = targets.filter((n) => !out.some((e) => e.target === n.id))
-              const selectId = `${baseId}-to-${p.id}`
-              return (
-                <div key={p.id} className="flex flex-col gap-1.5">
-                  <p
-                    id={`${selectId}-label`}
-                    className="m-0 text-[12.5px] font-medium text-fg-secondary"
+          </TabsContent>
+          <TabsContent value="output" className="flex flex-col gap-3 outline-none">
+            {sample !== null ? (
+              <Field>
+                <FieldLabel htmlFor={sampleId}>{t.sample.label}</FieldLabel>
+                <Textarea
+                  id={sampleId}
+                  value={sample}
+                  rows={8}
+                  spellCheck={false}
+                  className="font-mono text-[12.5px] leading-5"
+                  aria-invalid={sampleError ? true : undefined}
+                  aria-describedby={`${sampleId}-hint`}
+                  onChange={(e) => {
+                    setSample(e.target.value)
+                  }}
+                />
+                <FieldDescription id={`${sampleId}-hint`}>
+                  {sampleError ? t.invalidJson : t.sample.hint}
+                </FieldDescription>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    disabled={sampleError !== null}
+                    onClick={() => {
+                      const text = sample.trim()
+                      pin(text ? (JSON.parse(text) as unknown) : undefined)
+                      setSample(null)
+                    }}
                   >
-                    {outputs.length > 1 ? t.outputTo(p.label ?? p.id) : t.goesTo}
-                  </p>
-                  {out.length > 0 && (
-                    <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-                      {out.map((e) => (
-                        <ConnectionChip
-                          key={e.id}
-                          label={nameOf(e.target)}
-                          removeLabel={t.removeConnection(name, nameOf(e.target))}
-                          readOnly={readOnly}
-                          onRemove={() => {
-                            onChange(
-                              removeEdges(workflow, [e.id]),
-                              t.announce.disconnected(name, nameOf(e.target)),
-                            )
-                          }}
-                        />
-                      ))}
-                    </ul>
-                  )}
-                  {!readOnly && options.length > 0 && (
-                    <Select
-                      value=""
-                      onValueChange={(target) => {
-                        onChange(
-                          connectNodes(
-                            workflow,
-                            { source: node.id, sourcePort: p.id, target },
-                            kinds,
-                          ),
-                          t.announce.connected(name, nameOf(target)),
-                        )
-                      }}
-                    >
-                      <SelectTrigger
-                        size="sm"
-                        className="w-full"
-                        aria-labelledby={`${selectId}-label ${selectId}`}
-                        id={selectId}
-                      >
-                        <SelectValue placeholder={t.connectTo} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {options.map((n) => (
-                          <SelectItem key={n.id} value={n.id}>
-                            {displayName(n, map.get(n.type))}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                  {readOnly && out.length === 0 && (
-                    <p className="m-0 text-[12.5px] text-muted-foreground">{t.noConnection}</p>
-                  )}
+                    {t.sample.save}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setSample(null)
+                    }}
+                  >
+                    {t.sample.cancel}
+                  </Button>
                 </div>
-              )
-            })}
-          </div>
-
-          {!readOnly && (
-            <div className="flex flex-wrap gap-2 border-t border-border-subtle pt-4">
-              {onDuplicate && (
-                <Button variant="outline" size="sm" disabled={atMax} onClick={onDuplicate}>
-                  <CopyIcon aria-hidden />
-                  {t.duplicate}
-                </Button>
-              )}
-              <Button
-                variant="outline"
-                size="sm"
-                aria-keyshortcuts="D"
-                aria-pressed={node.disabled === true}
-                onClick={() => {
-                  onChange(
-                    updateNode(workflow, node.id, { disabled: !node.disabled }, kinds),
-                    node.disabled ? t.announce.enabled(name) : t.announce.disabled(name),
-                  )
-                }}
-              >
-                <PowerOffIcon aria-hidden />
-                {t.disable}
-              </Button>
-              {removable && (
-                <Button variant="destructive" size="sm" onClick={onDelete}>
-                  <Trash2Icon aria-hidden />
-                  {t.remove}
-                </Button>
-              )}
-            </div>
-          )}
-        </TabsContent>
-      </Tabs>
+              </Field>
+            ) : (
+              <>
+                {showingPinned && (
+                  <p className="m-0 flex items-center gap-1.5 text-[12.5px] text-primary-text">
+                    <PinIcon aria-hidden className="size-3.5 shrink-0" />
+                    {t.sample.showing}
+                  </p>
+                )}
+                {output === undefined ? (
+                  <p className="m-0 text-[12.5px] text-muted-foreground">
+                    {onTest ? t.noOutputTest : t.noOutput}
+                  </p>
+                ) : (
+                  <DataView value={output} />
+                )}
+                {!readOnly && (
+                  <div className="flex flex-wrap gap-2">
+                    {runOutput !== undefined && node.pinned === undefined && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          pin(structuredClone(runOutput))
+                        }}
+                      >
+                        <PinIcon aria-hidden />
+                        {t.sample.pin}
+                      </Button>
+                    )}
+                    <Button variant="outline" size="sm" onClick={editSample}>
+                      {node.pinned !== undefined ? t.sample.edit : t.sample.add}
+                    </Button>
+                    {node.pinned !== undefined && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          pin(undefined)
+                        }}
+                      >
+                        <PinOffIcon aria-hidden />
+                        {t.sample.unpin}
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </TabsContent>
+          <TabsContent value="settings" className="outline-none">
+            {settings}
+          </TabsContent>
+        </Tabs>
+      ) : (
+        settings
+      )}
     </div>
   )
 }
@@ -1837,7 +1938,8 @@ function NodeMenuItems({
   kinds: readonly NodeKind[]
   onDuplicate: (id: string) => void
   onCopy: (ids: string[]) => void
-  onToggleDisabled: (ids: string[]) => void
+  /** Left out when the graph isn't run: there is nothing to disable. */
+  onToggleDisabled?: ((ids: string[]) => void) | undefined
   onDelete: (ids: string[]) => void
 }) {
   const t = useCoreloomI18n().messages.nodeEditor
@@ -1867,15 +1969,17 @@ function NodeMenuItems({
         {t.menu.copy(nodes.length)}
         <ContextMenuShortcut>⌘C</ContextMenuShortcut>
       </ContextMenuItem>
-      <ContextMenuItem
-        onSelect={() => {
-          onToggleDisabled(ids)
-        }}
-      >
-        {off ? <PowerOffIcon aria-hidden /> : <PowerIcon aria-hidden />}
-        {off ? t.menu.disable(nodes.length) : t.menu.enable(nodes.length)}
-        <ContextMenuShortcut>D</ContextMenuShortcut>
-      </ContextMenuItem>
+      {onToggleDisabled && (
+        <ContextMenuItem
+          onSelect={() => {
+            onToggleDisabled(ids)
+          }}
+        >
+          {off ? <PowerOffIcon aria-hidden /> : <PowerIcon aria-hidden />}
+          {off ? t.menu.disable(nodes.length) : t.menu.enable(nodes.length)}
+          <ContextMenuShortcut>D</ContextMenuShortcut>
+        </ContextMenuItem>
+      )}
       {removable && (
         <ContextMenuItem
           variant="destructive"
@@ -1925,7 +2029,7 @@ function ConnectionChip({
 function useIssueText(kinds: readonly NodeKind[]) {
   const t = useCoreloomI18n().messages.nodeEditor.issues
   return React.useCallback(
-    (issue: WorkflowIssue, wf: Workflow) => {
+    (issue: NodeIssue, wf: Workflow) => {
       const map = kindMap(kinds)
       const n = wf.nodes.find((x) => x.id === issue.nodeId)
       const kind = n ? map.get(n.type) : undefined
@@ -1944,6 +2048,8 @@ function useIssueText(kinds: readonly NodeKind[]) {
         }
         case 'tooMany':
           return t.tooMany(kind?.label ?? n?.type ?? '', issue.max)
+        case 'app':
+          return issue.message
       }
     },
     [t, kinds],
@@ -1973,6 +2079,17 @@ interface NodeEditorProps {
   inspector?: boolean
   /** Flag missing settings and loose connections on the cards (default: true). */
   showIssues?: boolean
+  /**
+   * Problems your app found itself, shown after the editor's own on the card, in the panel and in the
+   * toolbar's count, whatever `showIssues` says. One about a node that isn't in the graph is ignored.
+   * Keep the array stable (memoised).
+   */
+  issues?: { nodeId: string; message: string }[]
+  /**
+   * False for a graph your app writes down but never runs (a procedure, a method): no Input and
+   * Output tabs, no sample data, no "Test node" and no way to disable a node (default: true).
+   */
+  runnable?: boolean
   /** Buttons for the toolbar's end: Run, Save… */
   actions?: React.ReactNode
   /**
@@ -2000,6 +2117,7 @@ interface NodeEditorProps {
 
 const NO_VARIABLES: ExpressionVariable[] = []
 const NO_CREDENTIALS: NodeCredential[] = []
+const NO_ISSUES: { nodeId: string; message: string }[] = []
 
 /** The nodes that lead to `id`, nearest first. */
 function ancestors(wf: Workflow, id: string) {
@@ -2073,6 +2191,8 @@ function NodeEditorInner({
   readOnly = false,
   inspector = true,
   showIssues = true,
+  issues: appIssues = NO_ISSUES,
+  runnable = true,
   actions,
   minimap = true,
   height = 560,
@@ -2222,9 +2342,14 @@ function NodeEditorInner({
     setMessage(t.announce.redone)
   }
 
-  const issues = React.useMemo(
-    () => (showIssues ? validateWorkflow(workflow, kinds) : []),
-    [workflow, kinds, showIssues],
+  const issues = React.useMemo<NodeIssue[]>(
+    () => [
+      ...(showIssues ? validateWorkflow(workflow, kinds) : []),
+      ...appIssues
+        .filter((i) => workflow.nodes.some((n) => n.id === i.nodeId))
+        .map((i): AppIssue => ({ ...i, code: 'app' })),
+    ],
+    [workflow, kinds, showIssues, appIssues],
   )
   const issueText = useIssueText(kinds)
   const nameOf = (id: string) => {
@@ -2553,7 +2678,7 @@ function NodeEditorInner({
 
   const toggleDisabled = (ids = selection()) => {
     const nodes = ids.flatMap((id) => workflow.nodes.find((n) => n.id === id) ?? [])
-    if (!nodes.length) return
+    if (!runnable || !nodes.length) return
     // Mixed selection: disable them all, as n8n does.
     const off = nodes.some((n) => !n.disabled)
     let next = workflow
@@ -3104,7 +3229,7 @@ function NodeEditorInner({
               <MapIcon aria-hidden />
             </Button>
           )}
-          {showIssues && issueTotal > 0 && (
+          {issueTotal > 0 && (
             <span className="ml-1 flex items-center gap-1 text-[12px] text-fg-secondary">
               <CircleAlertIcon aria-hidden className="size-3.5 text-warning" />
               {t.nodesNeedAttention(issueTotal)}
@@ -3321,7 +3446,7 @@ function NodeEditorInner({
                   select(copy)
                 }}
                 onCopy={(ids) => copySelection(ids)}
-                onToggleDisabled={toggleDisabled}
+                onToggleDisabled={runnable ? toggleDisabled : undefined}
                 onDelete={deleteSelection}
               />
             ) : null}
@@ -3483,7 +3608,8 @@ function NodeEditorInner({
                   kinds={kinds}
                   run={allRuns[selectedNode.id]}
                   input={selectedInput}
-                  onTest={onRunNode ? () => testNode(selectedNode) : undefined}
+                  onTest={onRunNode && runnable ? () => testNode(selectedNode) : undefined}
+                  runnable={runnable}
                   issues={issues}
                   readOnly={readOnly}
                   onChange={commit}
