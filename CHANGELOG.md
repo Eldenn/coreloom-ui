@@ -15,8 +15,34 @@ pointing the namespace there in `components.json` (dependencies between items re
 the same namespace):
 
 ```json
-"registries": { "@coreloom": "https://github.com/Eldenn/coreloom-ui/releases/download/v1.1.0/{name}.json" }
+"registries": { "@coreloom": "https://github.com/Eldenn/coreloom-ui/releases/download/v1.2.0/{name}.json" }
 ```
+
+## [1.2.0] - 2026-12-15
+
+### Added
+
+- **ChangeProposalCard** (new item `change-proposal-card`, experimental): one proposal to change something people own, reviewed operation by operation. Data in, events out: `author`, `date`, a plain-text `summary` and `operations` (`id`, `type`, `target`, `status` — `pending`, `accepted`, `refused`, `stale`, `failed` —, `reason`, `blockedBy`, a `diff` slot, a `preview` slot, `rationale`, `evidence` as `path:line` with http(s) links, `editable`); `onAccept`, `onRefuse`, `onEdit`, `onProposeAgain` (on refused operations) and `onRefuseRest` (shown while two operations or more are pending) may return a promise, which keeps the buttons off until it settles. A blocked operation keeps Accept off and says what to accept first; every state is a word beside its colour; each button's name says its operation ("Accept: Refund"); each decision is announced and focus moves once to the next operation to review. Every text is shown as plain text, never HTML or Markdown, and isolated so its Unicode direction controls can't reorder the text around it. `changeOperationState(operation)` gives the state the card shows.
+- **FieldDiff** (new item `field-diff`, experimental): the fields a change touches, before → after, as plain text, with an empty value shown as such (a creation, a removal); usable alone or in ChangeProposalCard's `diff` slot. `diffFields(before, after, { labels })` builds the list from two records, keeping only the fields that differ.
+- **bidi** (new lib item `bidi`): `balanceBidi(text)` closes the Unicode direction controls a text leaves open and drops stray closers; `isolateBidi(text)` also wraps it in first-strong isolates, for a name inside a sentence.
+- **i18n**: the `fieldDiff` and `changeProposal` message groups, in English, French, Spanish and German.
+- **CodeGraph** (new item `code-graph`, in `editors`, experimental): an architecture graph made from code, data in and events out. `nodes` (`key`, `label`, `kind`, `parent`, `status`, `badge`, `description`) nest into collapsible groups whose links merge, thicker by count with the count written on them; `edges` (`from`, `to`, `kind`, `count`). Focus on a node's links, the path between two keys, search with ⌘K through Command, kind filters, a status layer (`statuses`: a label and a tone per status, a legend, closed groups take their worst status), a minimap, zoom, full screen and a List view that says the same for screen readers. One tab stop, arrow keys between nodes, Enter opens (`onOpen`), Space selects, plus and minus expand and collapse. Laid out by ELK (`elkjs`, used under EPL-2.0) in a Web Worker loaded as its own chunk when a graph mounts; pass `onLayout`'s positions back as `previousPositions` and the layout stays put when nodes are added.
+- **UmlDiagram** `linked`: the ids of elements that belong to a model the app shares between views (a project's C4 model). In a C4 diagram each gets a small mark on its bottom right corner, with a tooltip, and its accessible name ends with “In the shared model”; images made with `toImage` leave the marks out. `linked` and the three callbacks below apply to C4 diagrams only: other kinds ignore them.
+- **UmlDiagram** `onSheetOpen(id)`: the context menu's **Open sheet** on a linked element, and the mark becomes a button that does the same. `onRemoveFromView(id)` (with `editable`): **Remove from view** takes Delete's place in the menu of a linked element; the app removes the box from the diagram and keeps it in its model. `onElementOpen(id)`: a double click on a C4 software system or container, or the menu's **Open detailed view**, hands its id back so the app opens the lower-level view; on those elements a double click no longer renames (F2 and the menu's Rename still do), and a double click no longer zooms a C4 diagram. Each entry shows only when its callback is given, and any of them opens the context menu of a C4 diagram without `contextActions`.
+- **UmlDiagram** `onModelElementDrop(id, position, origin)` (with `editable`): an element of the app's model dragged onto the canvas with the new `UML_MODEL_DRAG_TYPE` data; `origin(frame)` gives a boundary's top left corner, since positions inside a boundary are relative to it.
+- **DiagramEditor** the same `linked`, `onSheetOpen` and `onElementOpen`; `onRemoveFromView`, where the editor removes the element from the text (one undo step) and then tells the app, and which Delete (key, tool, the menu on a selection) and Cut also call once for each linked element they take out of the view; and `breadcrumb`, a slot above the top bar for the app's breadcrumb.
+- **DiagramEditor** `modelElements` and `onModelElementAdd(added)`: a **Model elements** palette beside a C4 drawing lists the app's model elements (`DiagramModelElement`: `id`, `kind`, `label`, `technology`, `description`, `external`, `shape`, `parent`, `relations`), searchable and filtered by kind. An element is dragged onto the drawing (it lands where it's dropped, inside its parent's boundary when the view has one) or added with its + button (“Add API to the view”), and with **Also add its relations** its relations to the elements already in the view come with it (a relation is identified by its ends and its label); elements the view shows say “In view”. A drop of an element already in the view, or unknown, says so on the status line. `onModelElementAdd` gets the element's id and the relations drawn with it (`DiagramModelAddition`).
+- **DiagramEditor** `reservedIds`: the keys of the app's shared model, which an element added with the drawing tools, pasted or duplicated never takes (it gets the next free id, `payments2`), so a new box can't link to the model by accident. `addElement` (`reserved` in its input), `pasteItems` and `duplicateItems` (a last `reserved` argument) in `@/lib/uml-edit` and `@/lib/uml-edit-clipboard` take the same set.
+- New strings in the `diagram` (`model`) and `diagramEditor` (`model`) groups of every locale.
+- **DiagramWorkspace** hands the shared model to the open view's editor: each view may carry `linked` and `breadcrumb` (`DiagramWorkspaceViewModel`), and the workspace takes `modelElements`, `reservedIds`, `onSheetOpen(id, viewId)`, `onRemoveFromView(id, viewId)`, `onElementOpen(id, viewId)` and `onModelElementAdd(added, viewId)` (`DiagramWorkspaceModel`), each callback told which view it comes from. Without them the workspace behaves as before. The item ships one more file, `diagram-workspace-model.ts`.
+- **HighlightedCodeViewer** (new item `highlighted-code-viewer`, in `editors`, experimental): CodeViewer with syntax colours for TypeScript, TSX, JavaScript, JSX, JSON, CSS, HTML, Markdown, Python and SQL, in the same colours as CodeEditor (from the theme tokens, dark and light). `language` takes a name or a file extension; any other language stays plain text. It takes every CodeViewer prop (line numbers, `highlight`, wrap, Copy, `startLine`); a `renderLine` you pass still wins. Each grammar loads the first time code in its language is shown, and the box is `aria-busy` until then. `useHighlightedLines(code, language)` is the same as a hook.
+- **code-highlight** (new lib item): `highlightLines(code, language)` parses the whole text once with the language's Lezer grammar and answers each line's coloured tokens, so comments and strings that span lines are coloured on every line; null for an unknown language.
+- **code-token-styles** (new lib item): the colour of each kind of code token, shared by CodeEditor and HighlightedCodeViewer.
+
+### Changed
+
+- **CodeEditor** reads its token colours from `@/lib/code-token-styles` (installed with it); the colours themselves don't change.
+- **CodeViewer** is unchanged and still installs no grammar; its guide points to HighlightedCodeViewer for built-in colours.
 
 ## [1.1.0] - 2026-12-12
 
@@ -1316,6 +1342,7 @@ Gauge: the number, label and status now sit on the ring's center and stay inside
   the blocks `app-shell`, `auth`, `settings`, `marketing` and `docs`.
 - Storybook with a theme switch and the accessibility panel, published on GitHub Pages.
 
+[1.2.0]: https://github.com/Eldenn/coreloom-ui/releases/tag/v1.2.0
 [1.1.0]: https://github.com/Eldenn/coreloom-ui/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Eldenn/coreloom-ui/releases/tag/v1.0.0
 [0.11.0]: https://github.com/Eldenn/coreloom-ui/releases/tag/v0.11.0
