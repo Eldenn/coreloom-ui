@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
-import { NodeEditor } from '@/components/ui/node-editor'
+import { NodeEditor, type NodeKind } from '@/components/ui/node-editor'
 
 import {
   annotatedWorkflow,
@@ -11,6 +11,21 @@ import {
   signupWorkflow,
   unfinishedWorkflow,
 } from '../blocks/workflow-data'
+
+/** Steps someone follows: the app writes them down, it never runs them. */
+const procedureKinds: NodeKind[] = [
+  { type: 'start', label: 'Start', inputs: [], max: 1, removable: false },
+  {
+    type: 'step',
+    label: 'Step',
+    fields: [
+      { name: 'instruction', label: 'Instruction', type: 'textarea', expression: false },
+      { name: 'role', label: 'Role', type: 'text', expression: false },
+    ],
+    summary: (data) => (typeof data.role === 'string' ? data.role : undefined),
+  },
+  { type: 'end', label: 'End', outputs: [] },
+]
 
 const meta = {
   title: 'Components/Workflow/Node editor',
@@ -29,6 +44,8 @@ const meta = {
     readOnly: { control: 'boolean' },
     inspector: { control: 'boolean' },
     showIssues: { control: 'boolean' },
+    runnable: { control: 'boolean' },
+    issues: { control: 'object' },
     minimap: { control: 'boolean' },
     height: { control: 'number' },
     kinds: { control: 'object' },
@@ -139,6 +156,36 @@ export const NotesAndGroups: Story = { args: { defaultValue: annotatedWorkflow }
 
 /** Notes and groups read-only: their text shows, nothing moves. */
 export const NotesReadOnly: Story = { args: { defaultValue: annotatedWorkflow, readOnly: true } }
+
+/**
+ * A graph the app doesn't run (a procedure, a method): no Input, Output or sample data, nothing to
+ * test or disable. The app's own problems (`issues`) show next to the editor's.
+ */
+export const NotRun: Story = {
+  args: {
+    kinds: procedureKinds,
+    runnable: false,
+    issues: [{ nodeId: 'step', message: 'The role reviewer no longer exists.' }],
+    defaultSelectedId: 'step',
+    defaultValue: {
+      nodes: [
+        { id: 'start', type: 'start', name: 'A change is ready', position: { x: 0, y: 0 } },
+        {
+          id: 'step',
+          type: 'step',
+          name: 'Review',
+          position: { x: 320, y: 0 },
+          data: { instruction: 'Read the whole change.', role: 'reviewer' },
+        },
+        { id: 'end', type: 'end', name: 'Merged', position: { x: 640, y: 0 } },
+      ],
+      edges: [
+        { id: 'e1', source: 'start', target: 'step' },
+        { id: 'e2', source: 'step', target: 'end' },
+      ],
+    },
+  },
+}
 
 export const Empty: Story = { args: { defaultValue: { nodes: [], edges: [] } } }
 

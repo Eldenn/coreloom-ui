@@ -127,6 +127,34 @@ test.describe('Node editor (Components/Workflow/Node editor)', () => {
     await expect(panel(page).getByRole('button', { name: 'Delete node' })).toHaveCount(0)
   })
 
+  test('a graph that is not run has no data tabs', async ({ page }) => {
+    await open(page, 'components-workflow-node-editor--not-run')
+    await expect(panel(page).getByRole('textbox', { name: 'Instruction' })).toBeVisible()
+    await expect(panel(page).getByRole('tab')).toHaveCount(0)
+    await expect(panel(page).getByRole('button', { name: /sample data/ })).toHaveCount(0)
+  })
+
+  test('nothing disables a node of a graph that is not run', async ({ page }) => {
+    await open(page, 'components-workflow-node-editor--not-run')
+    await expect(panel(page).getByRole('button', { name: 'Duplicate' })).toBeVisible()
+    await expect(panel(page).getByRole('button', { name: 'Disable' })).toHaveCount(0)
+    const review = node(page, 'Review')
+    const name = await review.getAttribute('aria-label')
+    await review.focus()
+    await page.keyboard.press('d')
+    await expect(review).toHaveAttribute('aria-label', name ?? '')
+    await review.click({ button: 'right' })
+    await expect(page.getByRole('menuitem', { name: /Delete/ })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: /Disable/ })).toHaveCount(0)
+  })
+
+  test("the app's issues show on the card, in the panel and in the toolbar", async ({ page }) => {
+    await open(page, 'components-workflow-node-editor--not-run')
+    await expect(node(page, 'Review')).toHaveAccessibleName(/1 issue/)
+    await expect(panel(page)).toContainText('The role reviewer no longer exists.')
+    await expect(page.getByText('1 node needs attention')).toBeVisible()
+  })
+
   test('a run shows on the cards', async ({ page }) => {
     await open(page, 'components-workflow-node-editor--failed')
     await expect(node(page, 'Enrich company')).toHaveAccessibleName(/Failed/)
