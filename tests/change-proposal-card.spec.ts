@@ -222,7 +222,7 @@ test.describe('Change proposal card (Components/Actions/Change proposal card)', 
   test('says Proposed again in French, Spanish and German', async ({ page }) => {
     for (const [locale, button, said] of [
       ['fr', 'Proposer à nouveau : Refund', 'Proposée à nouveau : Refund'],
-      ['es', 'Volver a proponer: Refund', 'Propuesta de nuevo: Refund'],
+      ['es', 'Volver a proponer: Refund', 'Vuelta a proponer: Refund'],
       ['de', 'Erneut vorschlagen: Refund', 'Erneut vorgeschlagen: Refund'],
     ] as const) {
       await card(page, 'propose-again-keeps-refused', locale)

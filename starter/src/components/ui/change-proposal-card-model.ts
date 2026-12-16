@@ -272,7 +272,7 @@ function useAnnouncement(said: Said | null, operations: readonly ChangeOperation
   if (!operation) return ''
   const target = balanceBidi(operation.target)
   // Kept refused, its refusal lifted: saying "Refused" again would read as a second refusal.
-  if (statusOf(operation) === what.from) return t.proposedAgain(target)
+  if (what.action === 'propose' && statusOf(operation) === what.from) return t.proposedAgain(target)
   return t.announce(t.status[changeOperationState(operation)], target)
 }
 
