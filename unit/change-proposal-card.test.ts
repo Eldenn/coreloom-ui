@@ -276,6 +276,27 @@ describe('ChangeProposalCard states and actions', () => {
     expect(render({ author: 'bot', operations: settled, ...handlers })).not.toContain('<button')
   })
 
+  it('offers no Propose again on a refused operation that is not resendable', () => {
+    const refused = (id: string, resendable?: boolean): ChangeOperation => ({
+      ...base,
+      id,
+      target: id,
+      status: 'refused',
+      ...(resendable === undefined ? {} : { resendable }),
+    })
+    const html = render({
+      author: 'bot',
+      operations: [refused('Kept'), refused('Lifted', false), refused('Again', true)],
+      onProposeAgain: () => undefined,
+    })
+    expect(html.match(/data-action="propose"/g)).toHaveLength(2)
+    expect(html).toContain('aria-label="Propose again: Kept"')
+    expect(html).toContain('aria-label="Propose again: Again"')
+    expect(html).not.toContain('aria-label="Propose again: Lifted"')
+    // It still reads as refused: only the button goes.
+    expect(html.match(/Refused<\/span>/g)).toHaveLength(3)
+  })
+
   it('shows only the buttons the app wires, and Refuse the rest from two pending operations', () => {
     const readOnly = render({ author: 'bot', operations: [base, { ...base, id: 'b' }] })
     expect(readOnly).not.toContain('<button')

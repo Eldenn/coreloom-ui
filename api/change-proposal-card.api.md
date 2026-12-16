@@ -21,6 +21,7 @@ ChangeOperation.evidence?: readonly ChangeEvidence[] | undefined
 ChangeOperation.diff?: React.ReactNode
 ChangeOperation.preview?: React.ReactNode
 ChangeOperation.editable?: boolean | undefined
+ChangeOperation.resendable?: boolean | undefined
 type ChangeOperationHandler = (operation: ChangeOperation) => unknown
 type ChangeOperationState = ChangeOperationStatus | 'blocked'
 function changeOperationState(operation: Pick<ChangeOperation, 'status' | 'blockedBy'>) => ChangeOperationState
@@ -70,6 +71,7 @@ ChangeOperation.evidence?: readonly ChangeEvidence[] | undefined
 ChangeOperation.diff?: React.ReactNode
 ChangeOperation.preview?: React.ReactNode
 ChangeOperation.editable?: boolean | undefined
+ChangeOperation.resendable?: boolean | undefined
 type ChangeOperationHandler = (operation: ChangeOperation) => unknown
 type ChangeOperationState = ChangeOperationStatus | 'blocked'
 function changeOperationState(operation: Pick<ChangeOperation, 'status' | 'blockedBy'>) => ChangeOperationState

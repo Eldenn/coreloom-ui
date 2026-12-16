@@ -3155,6 +3155,7 @@ export const de: Messages = {
     actionLabel: (action, target) => `${action}: ${target}`,
     refuseRest: 'Rest ablehnen',
     announce: (status, target) => `${status}: ${target}`,
+    proposedAgain: (target) => `Erneut vorgeschlagen: ${target}`,
     restRefused: 'Der Rest wurde abgelehnt.',
     failed: 'Speichern fehlgeschlagen. Versuch es noch einmal.',
   },
