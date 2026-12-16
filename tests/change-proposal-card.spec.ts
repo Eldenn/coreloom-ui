@@ -191,6 +191,62 @@ test.describe('Change proposal card (Components/Actions/Change proposal card)', 
     await expect(proposal(page)).toBeFocused()
   })
 
+  test('Propose again that keeps the operation refused says so and moves focus on', async ({
+    page,
+  }) => {
+    await card(page, 'propose-again-keeps-refused')
+    await operation(page, 'Refund').getByRole('button', { name: 'Propose again: Refund' }).click()
+    await expect(page.getByRole('status')).toHaveText('Proposed again: Refund')
+    await expect(operation(page, 'Refund')).toContainText('Refused')
+    await expect(operation(page, 'Refund').getByRole('button')).toHaveCount(0)
+    // The next operation to review takes focus, as after any other decision.
+    await expect(
+      operation(page, 'OrderRepository').getByRole('button', { name: 'Refuse: OrderRepository' }),
+    ).toBeFocused()
+  })
+
+  test('Propose again that keeps the last operation refused gives focus to the card', async ({
+    page,
+  }) => {
+    await card(page, 'propose-again-keeps-refused')
+    await operation(page, 'OrderRepository')
+      .getByRole('button', { name: 'Accept: OrderRepository' })
+      .click()
+    await expect(page.getByRole('status')).toHaveText('Accepted: OrderRepository')
+    await operation(page, 'Refund').getByRole('button', { name: 'Propose again: Refund' }).click()
+    await expect(page.getByRole('status')).toHaveText('Proposed again: Refund')
+    await expect(proposal(page).getByRole('button')).toHaveCount(0)
+    await expect(proposal(page)).toBeFocused()
+  })
+
+  test('says Proposed again in French, Spanish and German', async ({ page }) => {
+    for (const [locale, button, said] of [
+      ['fr', 'Proposer à nouveau : Refund', 'Proposée à nouveau : Refund'],
+      ['es', 'Volver a proponer: Refund', 'Vuelta a proponer: Refund'],
+      ['de', 'Erneut vorschlagen: Refund', 'Erneut vorgeschlagen: Refund'],
+    ] as const) {
+      await card(page, 'propose-again-keeps-refused', locale)
+      await page.getByRole('button', { name: button }).click()
+      await expect(page.getByRole('status')).toHaveText(said)
+    }
+  })
+
+  test('a refused operation that is not resendable offers no Propose again', async ({ page }) => {
+    await card(page, 'refused-not-resendable')
+    await expect(proposal(page).locator('[data-slot="change-operation-status"]')).toHaveText([
+      'Refused',
+      'Refused',
+    ])
+    await expect(proposal(page).getByRole('button')).toHaveCount(1)
+    await expect(operation(page, 'Refund').getByRole('button')).toHaveAccessibleName(
+      'Propose again: Refund',
+    )
+    await expect(operation(page, 'Refund → Payment').getByRole('button')).toHaveCount(0)
+    await expect(operation(page, 'Refund → Payment')).toContainText(
+      'Refused with Add element Refund, which it needs.',
+    )
+  })
+
   test('a failed save is announced, keeps the operation and gives focus back', async ({ page }) => {
     await card(page, 'save-fails')
     const accept = operation(page, 'Refund').getByRole('button', { name: 'Accept' })
