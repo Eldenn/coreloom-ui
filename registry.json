@@ -2413,7 +2413,7 @@
       "name": "code-graph",
       "type": "registry:ui",
       "title": "CodeGraph",
-      "description": "An architecture graph made from code on a React Flow canvas: nested collapsible groups whose links merge by count, focus on a node’s links, the path between two nodes, ⌘K search, kind filters, a status layer, minimap, full screen and a list view; laid out by ELK in a Web Worker loaded as its own chunk, stable across versions through previousPositions. Bundles elkjs in its worker, used under EPL-2.0 (source: https://github.com/kieler/elkjs; see THIRD_PARTY_NOTICES.md).",
+      "description": "An architecture graph made from code on a React Flow canvas: nested collapsible groups whose links merge by count, focus on a node’s links, the path between two nodes, a set of nodes highlighted and brought into view, ⌘K search, kind filters, a status layer, minimap, full screen and a list view; laid out by ELK in a Web Worker loaded as its own chunk, stable across versions through previousPositions. Bundles elkjs in its worker, used under EPL-2.0 (source: https://github.com/kieler/elkjs; see THIRD_PARTY_NOTICES.md).",
       "dependencies": ["@xyflow/react@^12", "elkjs@^0", "lucide-react@^1"],
       "registryDependencies": [
         "@coreloom/theme",

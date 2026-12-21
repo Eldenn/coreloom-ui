@@ -30,7 +30,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'An architecture graph made from code, at three levels: apps, stores and outside services; the modules of an app and their links; what a module holds. The consumer provides `nodes` (`key`, `label`, `kind`, `parent` to nest, `status`, `badge`, `description`) and `edges` (`from`, `to`, `kind`, `count`), and optionally `kinds`, `statuses` (the status layer), `previousPositions` from an earlier `onLayout`, `selected`, `focus`, `path`, `filters` and `expanded`. It answers with `onSelect`, `onOpen` (show the code in a side panel), `onLayout`, `onFocusChange`, `onFiltersChange` and `onExpandedChange`. Laid out by ELK in a Web Worker.',
+          'An architecture graph made from code, at three levels: apps, stores and outside services; the modules of an app and their links; what a module holds. The consumer provides `nodes` (`key`, `label`, `kind`, `parent` to nest, `status`, `badge`, `description`) and `edges` (`from`, `to`, `kind`, `count`), and optionally `kinds`, `statuses` (the status layer), `previousPositions` from an earlier `onLayout`, `selected`, `focus`, `path`, `highlighted`, `frame`, `filters` and `expanded`. It answers with `onSelect`, `onOpen` (show the code in a side panel), `onLayout`, `onFocusChange`, `onFiltersChange` and `onExpandedChange`. Laid out by ELK in a Web Worker.',
       },
     },
   },
@@ -137,7 +137,7 @@ export const Framed: Story = {
           {RULES.map((rule) => (
             <Button
               key={rule.id}
-              variant="outline"
+              variant={rule === shown.rule ? 'secondary' : 'outline'}
               size="sm"
               aria-pressed={rule === shown.rule}
               onClick={() => {
