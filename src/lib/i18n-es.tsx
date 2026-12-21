@@ -3413,6 +3413,15 @@ export const es: Messages = {
     path: (names) => `Camino: ${names}`,
     pathAnyDirection: (names) => `Camino, siguiendo los enlaces en ambos sentidos: ${names}`,
     noPath: (from, to) => `No hay camino entre ${from} y ${to}.`,
+    highlighted: 'destacado',
+    highlightedInside: (n) => (n === 1 ? '1 destacado dentro' : `${n} destacados dentro`),
+    highlightedNodes: (names, more) =>
+      more > 0 ? `Destacados: ${names} y ${more} más.` : `Destacados: ${names}.`,
+    highlightedJoined: 'Hay enlaces que los unen a todos.',
+    highlightedApart: (sets, nodes) =>
+      sets === nodes
+        ? 'Ningún enlace los une.'
+        : `Hay enlaces que los unen en ${sets} conjuntos separados.`,
     selected: (name) => `${name} seleccionado.`,
     focused: (name) => `Mostrando los enlaces de ${name}.`,
     keys: 'Las flechas pasan de un nodo a otro, Intro abre, Espacio selecciona, más y menos despliegan y pliegan un grupo, Escape quita la selección.',

@@ -242,6 +242,45 @@ test.describe('Code graph (Components/Data display/Code graph)', () => {
     await expect(focused).toBeFocused()
   })
 
+  test('highlighted nodes are pinned, named and written out, whatever is open', async ({
+    page,
+  }) => {
+    await open(page, 'highlighted')
+    const root = page.locator('[data-slot=code-graph]')
+    const sentence = 'Highlighted: POST /pay, Stripe, Order, orders. Links join them all.'
+    await expect(root.locator('[aria-live=polite]')).toHaveText(sentence)
+    await expect(root.locator('p:not(.sr-only)', { hasText: sentence })).toBeVisible()
+    // The links that join them (to Stripe, to Orders) have a stroke of their own.
+    const strokes = await graph(page)
+      .locator('.react-flow__edge-path')
+      .evaluateAll((links) => links.map((link) => getComputedStyle(link).stroke))
+    const count = (stroke: string) => strokes.filter((other) => other === stroke).length
+    const rarest = Math.min(...strokes.map(count))
+    expect(rarest).toBe(2)
+    expect(new Set(strokes).size).toBe(2)
+    await expect(node(page, 'POST /pay')).toHaveAccessibleName(/^POST \/pay, Route, highlighted,/)
+    await expect(node(page, 'web')).not.toHaveAccessibleName(/highlighted/)
+    // A closed group stands for what it holds, and gives it back once open.
+    const orders = node(page, 'Orders')
+    await expect(orders).toHaveAccessibleName(/^Orders, Module, 2 highlighted inside,/)
+    await graph(page).getByRole('button', { name: 'Expand Orders' }).click()
+    await expect(node(page, 'Order')).toHaveAccessibleName(/^Order, Entity, highlighted,/)
+    await expect(orders).not.toHaveAccessibleName(/highlighted/)
+    // A filter wins: what it hides is no longer highlighted.
+    await page.getByRole('button', { name: 'Kinds' }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Outside service' }).click()
+    await page.keyboard.press('Escape')
+    await expect(root.locator('[aria-live=polite]')).toHaveText(/^Highlighted: POST \/pay, Order, /)
+  })
+
+  test('the list view says which nodes are highlighted', async ({ page }) => {
+    await open(page, 'highlighted-list')
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    await expect(button('Stripe')).toHaveAccessibleDescription(/^highlighted /)
+    await expect(button('web')).not.toHaveAccessibleDescription(/highlighted/)
+    await expect(page.getByText('highlighted', { exact: true })).toHaveCount(4)
+  })
+
   test('2,000 nodes: the main thread stays free while the worker lays them out', async ({
     page,
     browserName,

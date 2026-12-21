@@ -27,6 +27,7 @@ import {
   FileCodeIcon,
   GlobeIcon,
   type LucideIcon,
+  MapPinIcon,
   RouteIcon,
   SquareFunctionIcon,
   TableIcon,
@@ -94,6 +95,13 @@ const TONE_TEXT: Record<CodeGraphTone, string> = {
   danger: 'text-destructive',
 }
 
+/** Why a drawn node is highlighted: itself, or what it holds while it is closed. */
+interface CodeGraphHighlight {
+  own: boolean
+  /** How many highlighted nodes a closed group holds. */
+  inside: number
+}
+
 /** How a node looks: computed by CodeGraph for each drawn node. */
 interface CodeGraphNodeLook {
   kindLabel: string
@@ -107,6 +115,8 @@ interface CodeGraphNodeLook {
   selected: boolean
   dimmed: boolean
   onPath: boolean
+  /** Set when the node is highlighted, or holds highlighted nodes. */
+  highlight?: CodeGraphHighlight
 }
 
 /** What a node needs to draw itself; the handlers come from the context. */
@@ -315,6 +325,7 @@ function leafClass(data: CodeGraphNodeData): string {
     data.dimmed ? 'border-border-subtle bg-inset shadow-none' : 'shadow-xs',
     data.selected && 'border-primary ring-2 ring-primary/40',
     data.onPath && !data.selected && 'border-primary',
+    data.highlight && !data.selected && 'ring-1 ring-primary',
   )
 }
 
@@ -342,6 +353,31 @@ function LeafText({ data }: { data: CodeGraphNodeData }) {
           </span>
         ) : null}
       </span>
+    </span>
+  )
+}
+
+/**
+ * The pin on a highlighted node: a shape, so that it isn't told by colour alone. A closed group
+ * also says how many highlighted nodes it holds. (The accessible name says both in words.)
+ */
+function HighlightPin({
+  highlight,
+  className,
+}: {
+  highlight: CodeGraphHighlight
+  className?: string
+}) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'pointer-events-none flex h-5 min-w-5 shrink-0 items-center justify-center gap-0.5 rounded-full border border-primary bg-background px-1 font-mono text-[10.5px] leading-none font-semibold text-primary-text',
+        className,
+      )}
+    >
+      <MapPinIcon className="size-3" />
+      {highlight.inside > 0 ? highlight.inside : null}
     </span>
   )
 }
@@ -378,6 +414,9 @@ function CodeGraphLeaf({ data: flow }: NodeProps<CodeGraphFlowNode>) {
           </span>
         ) : null}
       </NodeButton>
+      {data.highlight ? (
+        <HighlightPin highlight={data.highlight} className="absolute -top-2.5 -left-2" />
+      ) : null}
       {visible.group ? (
         <GroupToggle visible={visible} className="absolute top-1/2 right-2 -translate-y-1/2" />
       ) : null}
@@ -392,13 +431,15 @@ function CodeGraphGroup({ data: flow }: NodeProps<CodeGraphFlowNode>) {
     <div
       className={cn(
         'relative h-full w-full rounded-xl border transition-colors duration-fast',
-        data.selected ? 'border-primary' : 'border-border',
-        data.dimmed ? 'border-border-subtle bg-transparent' : 'bg-card/60',
+        data.selected || data.highlight ? 'border-primary' : 'border-border',
+        data.dimmed && 'border-border-subtle bg-transparent',
+        !data.dimmed && 'bg-card/60',
       )}
     >
       <Handles />
       <div className="absolute inset-x-2 top-2 flex items-center gap-1">
         <GroupToggle visible={visible} />
+        {data.highlight ? <HighlightPin highlight={data.highlight} /> : null}
         <NodeButton
           data={data}
           className="flex min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5 text-left hover:bg-accent/60"
@@ -460,7 +501,12 @@ function CodeGraphMergedEdge({
         path={path}
         markerEnd={markerEnd}
         className={cn(tone, 'transition-opacity duration-fast', data?.dimmed && 'opacity-20')}
-        style={{ strokeWidth: data?.onPath ? strokeFor(count) + 1 : strokeFor(count) }}
+        style={{
+          strokeWidth: data?.onPath ? strokeFor(count) + 1 : strokeFor(count),
+          // Inline: React Flow's own stylesheet is outside the cascade layers, so it wins over the
+          // stroke classes, and a lit link must be told from the others.
+          ...(data?.onPath ? { stroke: 'var(--color-primary)' } : {}),
+        }}
       />
       {count > 1 && !data?.dimmed ? (
         <EdgeLabelRenderer>
@@ -495,6 +541,7 @@ export {
   type CodeGraphFlowData,
   type CodeGraphFlowEdge,
   type CodeGraphFlowNode,
+  type CodeGraphHighlight,
   type CodeGraphKind,
   type CodeGraphKinds,
   type CodeGraphNodeData,

@@ -3437,6 +3437,15 @@ export const de: Messages = {
     path: (names) => `Pfad: ${names}`,
     pathAnyDirection: (names) => `Pfad, Verbindungen in beide Richtungen: ${names}`,
     noPath: (from, to) => `Kein Pfad zwischen ${from} und ${to}.`,
+    highlighted: 'hervorgehoben',
+    highlightedInside: (n) => `${n} darin hervorgehoben`,
+    highlightedNodes: (names, more) =>
+      more > 0 ? `Hervorgehoben: ${names} und ${more} weitere.` : `Hervorgehoben: ${names}.`,
+    highlightedJoined: 'Verbindungen führen sie alle zusammen.',
+    highlightedApart: (sets, nodes) =>
+      sets === nodes
+        ? 'Keine Verbindung führt sie zusammen.'
+        : `Verbindungen führen sie in ${sets} getrennten Gruppen zusammen.`,
     selected: (name) => `${name} ausgewählt.`,
     focused: (name) => `Verbindungen von ${name} werden gezeigt.`,
     keys: 'Pfeiltasten wechseln zwischen Knoten, Enter öffnet, Leertaste wählt aus, Plus und Minus klappen eine Gruppe auf und zu, Escape hebt die Auswahl auf.',

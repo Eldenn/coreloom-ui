@@ -84,6 +84,28 @@ export const Path: Story = {
   },
 }
 
+/**
+ * Nodes that stand out, whatever is open: a pin on each, the links that join them, a sentence that
+ * says so. The order and its table are in a closed module, which stands for both.
+ */
+export const Highlighted: Story = {
+  args: {
+    defaultExpanded: ['app:api', 'mod:billing'],
+    highlighted: ['route:billing.pay', 'ext:stripe', 'entity:order', 'table:orders'],
+  },
+}
+
+/** The same nodes in the list view, which says "highlighted" on each. */
+export const HighlightedList: Story = {
+  args: { ...Highlighted.args, defaultView: 'list' },
+}
+
+/** Highlighted nodes in French, two of them: the path between the two is written out. */
+export const HighlightedFrench: Story = {
+  globals: { locale: 'fr' },
+  args: { defaultExpanded: ['app:api', 'mod:billing'], highlighted: ['app:web', 'ext:stripe'] },
+}
+
 /** Kinds filtered out: no tables, no outside services. */
 export const Filters: Story = {
   args: {

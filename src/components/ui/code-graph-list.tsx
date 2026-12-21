@@ -4,11 +4,16 @@
 // node in its groups, with its kind, status, badge, description and links, for screen readers and
 // small screens. The search (⌘K / Ctrl+K, or the Search button) finds any node, even one inside a
 // collapsed group.
+import { MapPinIcon } from 'lucide-react'
 import * as React from 'react'
 
 import type { ResolvedKind } from '@/components/ui/code-graph-hooks'
 import type { CodeGraphEdge, GraphIndex } from '@/components/ui/code-graph-model'
-import { type CodeGraphStatuses, TONE_TEXT } from '@/components/ui/code-graph-parts'
+import {
+  type CodeGraphStatus,
+  type CodeGraphStatuses,
+  TONE_TEXT,
+} from '@/components/ui/code-graph-parts'
 import {
   CommandDialog,
   CommandEmpty,
@@ -38,12 +43,47 @@ function useRelations(index: GraphIndex, edges: readonly CodeGraphEdge[]) {
   }, [index, edges, t])
 }
 
+/** What follows a node's name in the list: its kind, status, badge, and that it is highlighted. */
+function NodeFacts({
+  kind,
+  status,
+  badge,
+  highlightedId,
+}: {
+  kind: string
+  status: CodeGraphStatus | undefined
+  badge: string | undefined
+  /** The id of the word "highlighted", when the node is. */
+  highlightedId: string | undefined
+}) {
+  const t = useCoreloomI18n().messages.codeGraph
+  return (
+    <>
+      <span className="text-fg-secondary">{` · ${kind}`}</span>
+      {status ? (
+        <span className={cn('font-medium', TONE_TEXT[status.tone])}>{` · ${status.label}`}</span>
+      ) : null}
+      {badge ? <span className="text-fg-secondary">{` · ${badge}`}</span> : null}
+      {highlightedId === undefined ? null : (
+        <span className="font-medium text-primary-text">
+          {' · '}
+          <span className="whitespace-nowrap">
+            <MapPinIcon aria-hidden className="mr-0.5 mb-0.5 inline size-3.5" />
+            <span id={highlightedId}>{t.highlighted}</span>
+          </span>
+        </span>
+      )}
+    </>
+  )
+}
+
 function CodeGraphList({
   index,
   edges,
   hiddenKinds,
   kindOf,
   statuses,
+  highlighted,
   selected,
   onSelect,
   onOpen,
@@ -54,6 +94,7 @@ function CodeGraphList({
   hiddenKinds: ReadonlySet<string>
   kindOf: (kind: string) => ResolvedKind
   statuses: CodeGraphStatuses | undefined
+  highlighted: ReadonlySet<string>
   selected: string | null
   onSelect: (key: string) => void
   onOpen: ((key: string) => void) | undefined
@@ -71,7 +112,9 @@ function CodeGraphList({
     const links = relations.get(key) ?? []
     const children = (index.children.get(key) ?? []).map(item).filter(Boolean)
     const isSelected = selected === key
+    const isHighlighted = highlighted.has(key)
     const textId = `${baseId}-${key}`
+    const markId = `${textId}-highlighted`
     return (
       <li key={key} className="flex flex-col gap-1">
         <div
@@ -86,7 +129,7 @@ function CodeGraphList({
               <button
                 type="button"
                 aria-pressed={isSelected}
-                aria-describedby={textId}
+                aria-describedby={isHighlighted ? `${markId} ${textId}` : textId}
                 onClick={() => {
                   onSelect(key)
                 }}
@@ -94,13 +137,12 @@ function CodeGraphList({
               >
                 {node.label}
               </button>
-              <span className="text-fg-secondary">{` · ${kind.label}`}</span>
-              {status ? (
-                <span
-                  className={cn('font-medium', TONE_TEXT[status.tone])}
-                >{` · ${status.label}`}</span>
-              ) : null}
-              {node.badge ? <span className="text-fg-secondary">{` · ${node.badge}`}</span> : null}
+              <NodeFacts
+                kind={kind.label}
+                status={status}
+                badge={node.badge}
+                highlightedId={isHighlighted ? markId : undefined}
+              />
             </p>
             <div id={textId} className="flex flex-col gap-0.5 text-[12.5px] text-fg-secondary">
               {node.description ? <p className="m-0">{node.description}</p> : null}

@@ -20,7 +20,9 @@ import {
 import { useCodeGraphLayout } from '@/components/ui/code-graph-engine'
 import {
   useDim,
+  useHighlight,
   useKindResolver,
+  useLit,
   useNodeLook,
   usePath,
   worstTones,
@@ -68,6 +70,11 @@ interface CodeGraphProps {
   onFocusChange?: (key: string | null) => void
   /** Two keys: the shortest chain of links between them lights up. */
   path?: readonly [string, string] | null
+  /**
+   * Nodes that stand out, by key, with the links that join them: `path`'s for two nodes, a tree of
+   * short chains for more. The rest fades. Keys that aren't in the graph are ignored.
+   */
+  highlighted?: readonly string[] | null
   filters?: CodeGraphFilters
   defaultFilters?: CodeGraphFilters
   onFiltersChange?: (filters: CodeGraphFilters) => void
@@ -203,7 +210,9 @@ function useDrawnGraph(
   const kindOf = useKindResolver(props.kinds)
   const labelOf = React.useCallback((key: string) => index.byKey.get(key)?.label ?? key, [index])
   const tones = React.useMemo(() => worstTones(index, statuses), [index, statuses])
-  const lit = usePath(props.path, edges, drawn, labelOf)
+  const pathLit = usePath(props.path, edges, drawn, labelOf)
+  const highlight = useHighlight(props.highlighted, edges, drawn, labelOf)
+  const lit = useLit(pathLit, highlight)
   const shownFocus = focus === null ? undefined : drawn.shownAs.get(focus)
   const neighbours = React.useMemo(
     () => (shownFocus === undefined ? null : neighboursOf(drawn, shownFocus)),
@@ -263,6 +272,7 @@ function useDrawnGraph(
     kindOf,
     labelOf,
     lit,
+    highlighted: highlight.keys,
     look,
     dim,
     shownSelected,
@@ -433,6 +443,7 @@ function GraphBody({
       hiddenKinds={g.hiddenKinds}
       kindOf={g.kindOf}
       statuses={statusLayer ? props.statuses : undefined}
+      highlighted={g.highlighted}
       selected={selected}
       onSelect={(key) => {
         a.select(selected === key ? null : key)

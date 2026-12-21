@@ -18,6 +18,7 @@ CodeGraph.focus?: string | null | undefined
 CodeGraph.defaultFocus?: string | null | undefined
 CodeGraph.onFocusChange?: ((key: string | null) => void) | undefined
 CodeGraph.path?: readonly [string, string] | null | undefined
+CodeGraph.highlighted?: readonly string[] | null | undefined
 CodeGraph.filters?: CodeGraphFilters | undefined
 CodeGraph.defaultFilters?: CodeGraphFilters | undefined
 CodeGraph.onFiltersChange?: ((filters: CodeGraphFilters) => void) | undefined
@@ -70,6 +71,7 @@ CodeGraphProps.focus?: string | null | undefined
 CodeGraphProps.defaultFocus?: string | null | undefined
 CodeGraphProps.onFocusChange?: ((key: string | null) => void) | undefined
 CodeGraphProps.path?: readonly [string, string] | null | undefined
+CodeGraphProps.highlighted?: readonly string[] | null | undefined
 CodeGraphProps.filters?: CodeGraphFilters | undefined
 CodeGraphProps.defaultFilters?: CodeGraphFilters | undefined
 CodeGraphProps.onFiltersChange?: ((filters: CodeGraphFilters) => void) | undefined
@@ -199,15 +201,19 @@ function useFullscreen(target: React.RefObject<HTMLElement | null>) => Fullscree
 type LitPath = {}
 LitPath.edges: ReadonlySet<string>
 LitPath.nodes: ReadonlySet<string>
+LitPath.marks: ReadonlyMap<string, CodeGraphHighlight>
 LitPath.text: string
 type ResolvedKind = {}
 ResolvedKind.label: string
 ResolvedKind.icon: import("lucide-react").LucideIcon
 ResolvedKind.shape: NonNullable<'frame' | 'box' | 'pill' | undefined>
 function useDim(neighbours: ReadonlySet<string> | null, lit: LitPath) => (key: string) => boolean
+function useHighlight(highlighted: readonly string[] | null | undefined, edges: readonly CodeGraphEdge[], graph: VisibleGraph, labelOf: (key: string) => string) => LitPath & { keys: ReadonlySet<string>; }
 function useKindResolver(kinds: CodeGraphKinds | undefined) => (kind: string) => ResolvedKind
+function useLit(path: LitPath, highlight: LitPath) => LitPath
 function useNodeLook({ graph, index, kindOf, statusOf, statuses, tones, selected, dim, lit, }: LookInput) => (key: string) => NodeLook
 function usePath(path: readonly [string, string] | null | undefined, edges: readonly CodeGraphEdge[], graph: VisibleGraph, labelOf: (key: string) => string) => LitPath
+function useSameKeys(keys: readonly string[] | null | undefined) => readonly string[]
 function worstTones(index: GraphIndex, statuses: CodeGraphStatuses | undefined) => Map<string, CodeGraphTone>
 ```
 
@@ -219,7 +225,8 @@ CodeGraphList.index: GraphIndex
 CodeGraphList.edges: readonly CodeGraphEdge[]
 CodeGraphList.hiddenKinds: ReadonlySet<string>
 CodeGraphList.kindOf: (kind: string) => ResolvedKind
-CodeGraphList.statuses: Readonly<Partial<Record<string, import("@/components/ui/code-graph-parts").CodeGraphStatus>>> | undefined
+CodeGraphList.statuses: Readonly<Partial<Record<string, CodeGraphStatus>>> | undefined
+CodeGraphList.highlighted: ReadonlySet<string>
 CodeGraphList.selected: string | null
 CodeGraphList.onSelect: (key: string) => void
 CodeGraphList.onOpen: ((key: string) => void) | undefined
@@ -259,6 +266,9 @@ CodeGraphFlowData.visible: VisibleNode
 CodeGraphFlowData.mapTone: CodeGraphTone
 type CodeGraphFlowEdge = import(".pnpm/@xyflow+system@0.0.83/node_modules/@xyflow/system").EdgeBase<CodeGraphEdgeData, 'merged'> & import("@xyflow/react").EdgeLabelOptions & { style?: React.CSSProperties; className?: string; reconnectable?: boolean | import("@xyflow/react").HandleType; focusable?: boolean; ariaRole?: React.AriaRole; domAttributes?: Omit<React.SVGAttributes<SVGGElement>, 'id' | 'style' | 'className' | 'role' | 'aria-label' | 'dangerouslySetInnerHTML'>; }
 type CodeGraphFlowNode = { id: string; position: import("@xyflow/react").XYPosition; data: CodeGraphFlowData; sourcePosition?: Position; targetPosition?: Position; hidden?: boolean; selected?: boolean; dragging?: boolean; draggable?: boolean; selectable?: boolean; connectable?: boolean; deletable?: boolean; dragHandle?: string; width?: number; height?: number; initialWidth?: number; initialHeight?: number; parentId?: string; zIndex?: number; extent?: 'parent' | import("@xyflow/react").CoordinateExtent | null; expandParent?: boolean; ariaLabel?: string; origin?: import("@xyflow/react").NodeOrigin; handles?: import("@xyflow/react").NodeHandle[]; measured?: { width?: number; height?: number; }; } & { type: 'code' | 'group'; } & { style?: React.CSSProperties; className?: string; resizing?: boolean; focusable?: boolean; ariaRole?: React.AriaRole; domAttributes?: Omit<React.HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role' | 'aria-label' | 'defaultValue' | 'dangerouslySetInnerHTML' | keyof React.DOMAttributes<HTMLDivElement>>; }
+type CodeGraphHighlight = {}
+CodeGraphHighlight.own: boolean
+CodeGraphHighlight.inside: number
 type CodeGraphKind = {}
 CodeGraphKind.label?: string | undefined
 CodeGraphKind.icon?: LucideIcon | undefined
@@ -276,6 +286,7 @@ CodeGraphNodeData.name: string
 CodeGraphNodeData.selected: boolean
 CodeGraphNodeData.dimmed: boolean
 CodeGraphNodeData.onPath: boolean
+CodeGraphNodeData.highlight?: CodeGraphHighlight | undefined
 type CodeGraphNodeLook = {}
 CodeGraphNodeLook.kindLabel: string
 CodeGraphNodeLook.icon: LucideIcon
@@ -286,6 +297,7 @@ CodeGraphNodeLook.name: string
 CodeGraphNodeLook.selected: boolean
 CodeGraphNodeLook.dimmed: boolean
 CodeGraphNodeLook.onPath: boolean
+CodeGraphNodeLook.highlight?: CodeGraphHighlight | undefined
 type CodeGraphStatus = {}
 CodeGraphStatus.label: string
 CodeGraphStatus.tone: CodeGraphTone
