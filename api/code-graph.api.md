@@ -145,7 +145,7 @@ CodeGraphCanvas.focusRequest.id: number
 CodeGraphCanvas.height: string | number
 CodeGraphCanvas.minimap: boolean
 CodeGraphCanvas.label: string
-CodeGraphCanvas.actions: Omit<CodeGraphActions, 'onFocus' | 'onKeyDown' | 'register' | 'look'>
+CodeGraphCanvas.actions: Omit<CodeGraphActions, 'onFocus' | 'onKeyDown' | 'register' | 'look' | 'tabStop'>
 CodeGraphCanvas.onEscape: () => void
 CodeGraphCanvas.onExpand: (key: string, open: boolean) => void
 type NodeLook = CodeGraphNodeLook
@@ -238,12 +238,14 @@ CodeGraphSearch.onPick: (key: string) => void
 ```ts
 type CodeGraphActions = {}
 CodeGraphActions.select: (key: string) => void
+CodeGraphActions.selectOnly: (key: string) => void
 CodeGraphActions.open: (key: string) => void
 CodeGraphActions.toggle: (key: string) => void
 CodeGraphActions.onKeyDown: (event: React.KeyboardEvent, key: string) => void
 CodeGraphActions.onFocus: (key: string) => void
 CodeGraphActions.register: (key: string, element: HTMLButtonElement | null) => void
 CodeGraphActions.look: (key: string) => CodeGraphNodeLook
+CodeGraphActions.tabStop: string | undefined
 function CodeGraphActionsContext
 CodeGraphActionsContext.*: react
 type CodeGraphEdgeData = {}
@@ -254,7 +256,6 @@ CodeGraphEdgeData.onPath: boolean
 CodeGraphEdgeData.highlighted: boolean
 type CodeGraphFlowData = {}
 CodeGraphFlowData.visible: VisibleNode
-CodeGraphFlowData.tabStop: boolean
 CodeGraphFlowData.mapTone: CodeGraphTone
 type CodeGraphFlowEdge = import(".pnpm/@xyflow+system@0.0.83/node_modules/@xyflow/system").EdgeBase<CodeGraphEdgeData, 'merged'> & import("@xyflow/react").EdgeLabelOptions & { style?: React.CSSProperties; className?: string; reconnectable?: boolean | import("@xyflow/react").HandleType; focusable?: boolean; ariaRole?: React.AriaRole; domAttributes?: Omit<React.SVGAttributes<SVGGElement>, 'id' | 'style' | 'className' | 'role' | 'aria-label' | 'dangerouslySetInnerHTML'>; }
 type CodeGraphFlowNode = { id: string; position: import("@xyflow/react").XYPosition; data: CodeGraphFlowData; sourcePosition?: Position; targetPosition?: Position; hidden?: boolean; selected?: boolean; dragging?: boolean; draggable?: boolean; selectable?: boolean; connectable?: boolean; deletable?: boolean; dragHandle?: string; width?: number; height?: number; initialWidth?: number; initialHeight?: number; parentId?: string; zIndex?: number; extent?: 'parent' | import("@xyflow/react").CoordinateExtent | null; expandParent?: boolean; ariaLabel?: string; origin?: import("@xyflow/react").NodeOrigin; handles?: import("@xyflow/react").NodeHandle[]; measured?: { width?: number; height?: number; }; } & { type: 'code' | 'group'; } & { style?: React.CSSProperties; className?: string; resizing?: boolean; focusable?: boolean; ariaRole?: React.AriaRole; domAttributes?: Omit<React.HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role' | 'aria-label' | 'defaultValue' | 'dangerouslySetInnerHTML' | keyof React.DOMAttributes<HTMLDivElement>>; }
@@ -362,10 +363,15 @@ GraphIndex.byKey: ReadonlyMap<string, CodeGraphNode>
 GraphIndex.children: ReadonlyMap<string, readonly string[]>
 GraphIndex.roots: readonly string[]
 function indexGraph(nodes: readonly CodeGraphNode[]) => GraphIndex
+type JoinedKeys = {}
+JoinedKeys.paths: string[][]
+JoinedKeys.sets: number
+function joinKeys(edges: readonly CodeGraphEdge[], keys: readonly string[]) => JoinedKeys
 function mergeEdges(edges: readonly CodeGraphEdge[], shownAs: ReadonlyMap<string, string>, nodes: readonly VisibleNode[]) => VisibleEdge[]
 function neighboursOf(graph: VisibleGraph, key: string) => Set<string>
 function pathAsShown(keys: readonly string[], shownAs: ReadonlyMap<string, string>) => string[]
 function pathEdgeIds(path: readonly string[], graph: VisibleGraph) => Set<string>
+function pathsEdgeIds(paths: readonly (readonly string[])[], graph: VisibleGraph) => Set<string>
 function shortestPath(edges: readonly CodeGraphEdge[], from: string, to: string) => { keys: string[]; directed: boolean; } | null
 type VisibleEdge = {}
 VisibleEdge.id: string

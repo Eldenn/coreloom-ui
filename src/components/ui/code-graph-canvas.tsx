@@ -115,7 +115,6 @@ function flowNodes(
   graph: VisibleGraph,
   boxes: ReadonlyMap<string, Box>,
   mapTone: (key: string) => CodeGraphTone,
-  tabStop: string | undefined,
 ): CodeGraphFlowNode[] {
   const out: CodeGraphFlowNode[] = []
   for (const visible of graph.nodes) {
@@ -130,7 +129,7 @@ function flowNodes(
       width: box.width,
       height: box.height,
       style: { width: box.width, height: box.height },
-      data: { visible, tabStop: visible.key === tabStop, mapTone: mapTone(visible.key) },
+      data: { visible, mapTone: mapTone(visible.key) },
       draggable: false,
       selectable: false,
       focusable: false,
@@ -203,7 +202,9 @@ function moveTarget(
 /**
  * The node buttons, the one that holds the focus, and a way to move it (the view follows). On a
  * large graph only the nodes in view are drawn, so a node out of view gets the focus once the view
- * has moved to it and its button exists.
+ * has moved to it and its button exists. The focus is never lost with a node that goes away: a node
+ * drawn again (its group opened or closed) takes it back; else the canvas holds it, until the tab
+ * stop's node is drawn or an arrow key goes to it.
  */
 function useNodeFocus(
   canvas: React.RefObject<HTMLDivElement | null>,
@@ -213,6 +214,8 @@ function useNodeFocus(
   const flow = useReactFlow()
   const buttons = React.useRef(new Map<string, HTMLButtonElement>())
   const pending = React.useRef<string | null>(null)
+  // The node that had the focus when its button went away, while nothing else took the focus.
+  const lost = React.useRef<string | null>(null)
   const stop = React.useRef(tabStop)
   // Whether the tab stop's button exists; a boolean, so re-checking it doesn't re-render.
   const [stopDrawn, setStopDrawn] = React.useState(true)
@@ -246,19 +249,49 @@ function useNodeFocus(
     if (button) button.focus({ preventScroll: true })
     else pending.current = key
   }
+  /** Focuses a drawn node where it is, without moving the view. */
+  const focusInPlace = (key: string) => {
+    buttons.current.get(key)?.focus({ preventScroll: true })
+  }
   const register = React.useCallback(
     (key: string, element: HTMLButtonElement | null) => {
       if (element) buttons.current.set(key, element)
-      else buttons.current.delete(key)
+      else {
+        if (document.activeElement === buttons.current.get(key)) {
+          lost.current = key
+          // Once React has finished: the same node may be drawn again in the same go.
+          queueMicrotask(() => {
+            if (lost.current !== key) return
+            if (document.activeElement === document.body)
+              canvas.current?.focus({ preventScroll: true })
+            else lost.current = null
+          })
+        }
+        buttons.current.delete(key)
+      }
       if (key === stop.current) sync()
-      if (element && pending.current === key) {
+      if (!element) return
+      const held =
+        lost.current !== null && key === stop.current && document.activeElement === canvas.current
+      if (pending.current === key || lost.current === key || held) {
         pending.current = null
+        lost.current = null
         element.focus({ preventScroll: true })
       }
     },
-    [sync],
+    [canvas, sync],
   )
-  return { focusNode, register, stopDrawn }
+  // Without a drawn tab stop (it is out of view on a large graph), the canvas itself takes the Tab
+  // and hands the focus to that node. A press on the background focuses the canvas too: it must
+  // not move the view.
+  const onCanvasFocus = (event: React.FocusEvent) => {
+    if (event.target !== event.currentTarget || lost.current !== null) return
+    if (tabStop !== undefined && event.currentTarget.matches(':focus-visible')) focusNode(tabStop)
+  }
+  const onCanvasBlur = (event: React.FocusEvent) => {
+    if (event.target === event.currentTarget) lost.current = null
+  }
+  return { focusNode, focusInPlace, register, stopDrawn, onCanvasFocus, onCanvasBlur }
 }
 
 /**
@@ -343,7 +376,7 @@ function CodeGraphCanvas({
   height: number | string
   minimap: boolean
   label: string
-  actions: Omit<CodeGraphActions, 'onKeyDown' | 'onFocus' | 'register' | 'look'>
+  actions: Omit<CodeGraphActions, 'onKeyDown' | 'onFocus' | 'register' | 'look' | 'tabStop'>
   onEscape: () => void
   onExpand: (key: string, open: boolean) => void
 }) {
@@ -352,13 +385,11 @@ function CodeGraphCanvas({
   const canvas = React.useRef<HTMLDivElement>(null)
   const [focusKey, setFocusKey] = React.useState<string | null>(null)
   const tabStop = focusKey !== null && boxes.has(focusKey) ? focusKey : preferred
-  const { focusNode, register, stopDrawn } = useNodeFocus(canvas, boxes, tabStop)
+  const { focusNode, focusInPlace, register, stopDrawn, onCanvasFocus, onCanvasBlur } =
+    useNodeFocus(canvas, boxes, tabStop)
   const large = graph.nodes.length > MANY_NODES
 
-  const nodes = React.useMemo(
-    () => flowNodes(graph, boxes, mapTone, tabStop),
-    [graph, boxes, mapTone, tabStop],
-  )
+  const nodes = React.useMemo(() => flowNodes(graph, boxes, mapTone), [graph, boxes, mapTone])
   const edges = React.useMemo(
     () => flowEdges(graph, { dim, path, selected }),
     [graph, dim, path, selected],
@@ -366,13 +397,6 @@ function CodeGraphCanvas({
 
   // A focus or a search pick brings its nodes into view; a focus asked for by the graph lands.
   useFollow(fitTo, focusRequest, boxes, focusNode)
-
-  // Without a drawn tab stop (it is out of view on a large graph), the canvas itself takes the
-  // Tab and hands the focus to that node.
-
-  const onCanvasFocus = (event: React.FocusEvent) => {
-    if (event.target === event.currentTarget && tabStop !== undefined) focusNode(tabStop)
-  }
 
   const onKeyDown = (event: React.KeyboardEvent, key: string) => {
     const target = moveTarget(event.key, key, boxes, order)
@@ -389,24 +413,42 @@ function CodeGraphCanvas({
     else if (event.key === '-' && entry) onExpand(entry.group ? key : (entry.parent ?? key), false)
     else if (event.key === 'Escape') onEscape()
   }
+  // While the canvas itself has the focus, a key that moves it goes back to the nodes.
+  const onCanvasKeyDown = (event: React.KeyboardEvent) => {
+    if (event.target !== event.currentTarget || tabStop === undefined) return
+    if (event.key === 'Escape') onEscape()
+    else if (moveTarget(event.key, tabStop, boxes, order) !== null) {
+      event.preventDefault()
+      focusNode(tabStop)
+    }
+  }
 
   const context: CodeGraphActions = {
     ...actions,
+    toggle: (key) => {
+      // The chevron pressed goes away with the group it redraws: the node keeps the focus.
+      focusInPlace(key)
+      actions.toggle(key)
+    },
     onKeyDown,
     onFocus: setFocusKey,
     register,
     look,
+    tabStop,
   }
 
   return (
     <CodeGraphActionsContext value={context}>
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- it holds the focus when the focused node is out of view; keys then go back to the nodes */}
       <div
         ref={canvas}
         role="group"
         aria-label={label}
         aria-describedby={keysId}
-        tabIndex={stopDrawn ? undefined : 0}
+        tabIndex={stopDrawn ? -1 : 0}
         onFocus={onCanvasFocus}
+        onBlur={onCanvasBlur}
+        onKeyDown={onCanvasKeyDown}
         className="relative min-h-0 bg-inset/40 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
         style={{ height }}
       >
@@ -432,6 +474,8 @@ function CodeGraphCanvas({
           }}
           minZoom={0.02}
           zIndexMode="manual"
+          // A click may slip a few pixels, on a touch screen above all: still a click.
+          paneClickDistance={4}
           maxZoom={2}
           proOptions={{ hideAttribution: true }}
           deleteKeyCode={null}

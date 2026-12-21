@@ -2,7 +2,7 @@
 // and collapsed from the keyboard, search, kind filters, focus and path, the list view, and the
 // main thread staying free while a 2,000-node graph is laid out in the worker. Runs on the built
 // Storybook, in the dark theme.
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { openStory } from './stories'
 
@@ -36,6 +36,19 @@ const node = (page: Page, label: string) =>
   graph(page).getByRole('button', {
     name: new RegExp(`^${label.replace(/[/.*+?^${}()|[\]\\]/g, '\\$&')},`),
   })
+
+/** The canvas's pan and zoom, as React Flow writes them. */
+const viewOf = (page: Page) =>
+  graph(page)
+    .locator('.react-flow__viewport')
+    .evaluate((el) => (el as HTMLElement).style.transform)
+
+/** Where an element is drawn; fails when it isn't. */
+async function boxOf(target: Locator) {
+  const box = await target.boundingBox()
+  if (!box) throw new Error('Nothing is drawn there.')
+  return box
+}
 
 test.describe('Code graph (Components/Data display/Code graph)', () => {
   test('one tab stop; arrow keys, Home and End move between nodes', async ({ page }) => {
@@ -140,6 +153,95 @@ test.describe('Code graph (Components/Data display/Code graph)', () => {
     await expect(pay).toHaveAttribute('aria-pressed', 'true')
   })
 
+  test('a click selects a node and a double click opens it, once', async ({ page }) => {
+    await open(page, 'open-node')
+    const invoices = node(page, 'invoices')
+    const opened = page.getByTestId('opened')
+    // Real pointer clicks: Playwright checks that the node itself is hit.
+    await invoices.click()
+    await expect(invoices).toHaveAttribute('aria-pressed', 'true')
+    await expect(opened).toHaveText('Nothing opened yet')
+    // The pointer selects; it never clears (Space, Escape and the panel do).
+    await invoices.click()
+    await expect(invoices).toHaveAttribute('aria-pressed', 'true')
+    const before = await viewOf(page)
+    const pay = node(page, 'POST /pay')
+    await pay.dblclick()
+    await expect(opened).toHaveText('Opened POST /pay')
+    await expect(pay).toHaveAttribute('aria-pressed', 'true')
+    await expect(invoices).toHaveAttribute('aria-pressed', 'false')
+    // A double click on the background zooms in; on a node it only opens.
+    expect(await viewOf(page)).toBe(before)
+  })
+
+  test('the chevron of a group closes and opens it, and the focus stays on the group', async ({
+    page,
+  }) => {
+    await open(page, 'one-app')
+    const api = node(page, 'api')
+    await graph(page).getByRole('button', { name: 'Collapse api' }).click()
+    await expect(node(page, 'Billing')).toHaveCount(0)
+    await expect(api).toBeFocused()
+    await graph(page).getByRole('button', { name: 'Expand api' }).click()
+    await expect(node(page, 'Billing')).toBeVisible()
+    await expect(api).toBeFocused()
+    await expect(api).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  test('dragging the background, an open group or a node moves the view', async ({ page }) => {
+    await open(page, 'three-levels')
+    const web = node(page, 'web')
+    const canvas = await boxOf(graph(page))
+    const group = await boxOf(node(page, 'Billing'))
+    const leaf = await boxOf(web)
+    const drag = async (from: { x: number; y: number }, dx: number) => {
+      const before = await boxOf(web)
+      await page.mouse.move(from.x, from.y)
+      await page.mouse.down()
+      await page.mouse.move(from.x + dx, from.y, { steps: 4 })
+      await page.mouse.up()
+      await expect.poll(async () => Math.round((await boxOf(web)).x - before.x)).toBe(dx)
+    }
+    for (const start of [
+      { x: canvas.x + 12, y: canvas.y + canvas.height - 12 },
+      { x: group.x + group.width + 20, y: group.y + 6 },
+      { x: leaf.x + leaf.width / 2, y: leaf.y + leaf.height / 2 },
+    ]) {
+      await drag(start, 30)
+      // Back again, so that the next start is where it was measured.
+      await drag({ x: start.x + 30, y: start.y }, -30)
+    }
+    // A drag that starts on a node is not a click on it.
+    await expect(web).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  test('a large graph keeps the focus when the view leaves the focused node', async ({ page }) => {
+    await open(page, 'five-hundred-nodes')
+    const canvas = graph(page)
+    const area = await boxOf(canvas)
+    await node(page, 'service-1').focus()
+    const label = (await page.locator(':focus').getAttribute('aria-label')) ?? ''
+    const focused = canvas.getByRole('button', { name: label, exact: true })
+    // Zooming in on the opposite corner leaves the node out of view, where it isn't drawn.
+    await page.mouse.move(area.x + area.width - 200, area.y + area.height - 160)
+    await expect(async () => {
+      await page.mouse.wheel(0, -400)
+      await expect(focused).toHaveCount(0, { timeout: 200 })
+    }).toPass()
+    await expect(canvas).toBeFocused()
+    // Pressing the background moves nothing.
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    })
+    const view = await viewOf(page)
+    await page.mouse.click(area.x + area.width - 6, area.y + area.height - 6)
+    expect(await viewOf(page)).toBe(view)
+    await expect(focused).toHaveCount(0)
+    // An arrow key goes back to the node.
+    await page.keyboard.press('ArrowRight')
+    await expect(focused).toBeFocused()
+  })
+
   test('2,000 nodes: the main thread stays free while the worker lays them out', async ({
     page,
     browserName,
@@ -208,5 +310,52 @@ test.describe('Code graph (Components/Data display/Code graph)', () => {
       description: `busy ${String(Math.round(off - on))} ms; longest task during layout ${String(Math.round(longest))} ms; ${String(during.length)} long tasks`,
     })
     expect(longest).toBeLessThanOrEqual(LAYOUT_LONG_TASK_BUDGET_MS)
+  })
+})
+
+test.describe('Code graph by touch', () => {
+  test.use({ hasTouch: true })
+
+  test('a tap selects a node, a tap on the chevron closes its group', async ({ page }) => {
+    await open(page, 'open-node')
+    await node(page, 'invoices').tap()
+    await expect(node(page, 'invoices')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('opened')).toHaveText('Nothing opened yet')
+    await graph(page).getByRole('button', { name: 'Collapse Billing' }).tap()
+    await expect(node(page, 'invoices')).toHaveCount(0)
+    await expect(node(page, 'Billing')).toHaveAccessibleName(/3 inside/)
+  })
+
+  test('a double tap opens a node without zooming; a finger moves the view', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'Only Chromium takes raw touch input (CDP).')
+    await open(page, 'open-node')
+    const pay = node(page, 'POST /pay')
+    const cdp = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0, tapCount = 1) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: tapCount }],
+      })
+    const box = await boxOf(pay)
+    const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    const before = await viewOf(page)
+    await page.touchscreen.tap(middle.x, middle.y)
+    await page.touchscreen.tap(middle.x, middle.y)
+    await expect(page.getByTestId('opened')).toHaveText('Opened POST /pay')
+    await expect(pay).toHaveAttribute('aria-pressed', 'true')
+    expect(await viewOf(page)).toBe(before)
+    const canvas = await boxOf(graph(page))
+    // Just after a tap, a node waits for a second one instead of moving the view.
+    await expect(pay).not.toHaveClass(/nopan/)
+    for (const start of [{ x: canvas.x + 12, y: canvas.y + canvas.height - 12 }, middle]) {
+      const from = await boxOf(pay)
+      await touch('touchStart', start.x, start.y)
+      for (const step of [10, 20, 40]) await touch('touchMove', start.x + step, start.y)
+      await touch('touchEnd')
+      await expect.poll(async () => (await boxOf(pay)).x - from.x).toBeGreaterThan(20)
+    }
   })
 })

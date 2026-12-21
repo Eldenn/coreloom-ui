@@ -342,15 +342,16 @@ function CanvasArea({
   a,
   props,
   height,
-  expanded,
+  state,
 }: {
   g: ReturnType<typeof useDrawnGraph>
   a: ReturnType<typeof useGraphActions>
   props: CodeGraphProps
   height: number | string
-  expanded: ReadonlySet<string>
+  state: ReturnType<typeof useGraphState>
 }) {
   const t = useCoreloomI18n().messages.codeGraph
+  const { selected, expanded } = state
   if (!g.layout)
     return (
       <div
@@ -382,6 +383,9 @@ function CanvasArea({
         actions={{
           select: (key) => {
             a.select(shownSelected === key ? null : key)
+          },
+          selectOnly: (key) => {
+            if (selected !== key) a.select(key)
           },
           open: (key) => props.onOpen?.(key),
           toggle: (key) => {
@@ -421,7 +425,7 @@ function GraphBody({
   if (!g.index.byKey.size)
     return <p className="m-0 px-4 py-10 text-center text-[13px] text-muted-foreground">{t.empty}</p>
   if (view === 'graph')
-    return <CanvasArea g={g} a={a} props={props} height={canvasHeight} expanded={state.expanded} />
+    return <CanvasArea g={g} a={a} props={props} height={canvasHeight} state={state} />
   return (
     <CodeGraphList
       index={g.index}
