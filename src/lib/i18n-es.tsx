@@ -3422,6 +3422,11 @@ export const es: Messages = {
       sets === nodes
         ? 'Ningún enlace los une.'
         : `Hay enlaces que los unen en ${sets} conjuntos separados.`,
+    highlightedThrough: (names, more) =>
+      more > 0 ? `Unidos a través de: ${names} y ${more} más.` : `Unidos a través de: ${names}.`,
+    joins: 'une nodos destacados',
+    joinsInside: (n) =>
+      n === 1 ? '1 dentro une nodos destacados' : `${n} dentro unen nodos destacados`,
     selected: (name) => `${name} seleccionado.`,
     focused: (name) => `Mostrando los enlaces de ${name}.`,
     keys: 'Las flechas pasan de un nodo a otro, Intro abre, Espacio selecciona, más y menos despliegan y pliegan un grupo, Escape quita la selección.',

@@ -3446,6 +3446,13 @@ export const de: Messages = {
       sets === nodes
         ? 'Keine Verbindung führt sie zusammen.'
         : `Verbindungen führen sie in ${sets} getrennten Gruppen zusammen.`,
+    highlightedThrough: (names, more) =>
+      more > 0 ? `Verbunden über: ${names} und ${more} weitere.` : `Verbunden über: ${names}.`,
+    joins: 'verbindet hervorgehobene Knoten',
+    joinsInside: (n) =>
+      n === 1
+        ? '1 darin verbindet hervorgehobene Knoten'
+        : `${n} darin verbinden hervorgehobene Knoten`,
     selected: (name) => `${name} ausgewählt.`,
     focused: (name) => `Verbindungen von ${name} werden gezeigt.`,
     keys: 'Pfeiltasten wechseln zwischen Knoten, Enter öffnet, Leertaste wählt aus, Plus und Minus klappen eine Gruppe auf und zu, Escape hebt die Auswahl auf.',

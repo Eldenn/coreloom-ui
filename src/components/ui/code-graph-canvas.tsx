@@ -178,7 +178,13 @@ function flowNodes(
 
 function flowEdges(
   graph: VisibleGraph,
-  state: { dim: (key: string) => boolean; path: ReadonlySet<string>; selected: string | null },
+  state: {
+    dim: (key: string) => boolean
+    path: ReadonlySet<string>
+    /** Links off the path fade even when they touch a lit node. */
+    fadeOtherLinks: boolean
+    selected: string | null
+  },
 ): CodeGraphFlowEdge[] {
   return graph.edges.map((e) => {
     const onPath = state.path.has(e.id)
@@ -205,7 +211,7 @@ function flowEdges(
         kinds: e.kinds,
         onPath,
         highlighted,
-        dimmed: state.dim(e.from) && state.dim(e.to),
+        dimmed: (state.fadeOtherLinks && !onPath) || (state.dim(e.from) && state.dim(e.to)),
       },
     }
   })
@@ -490,6 +496,7 @@ function CodeGraphCanvas({
   order,
   preferred,
   path,
+  fadeOtherLinks,
   dim,
   selected,
   fitTo,
@@ -513,6 +520,8 @@ function CodeGraphCanvas({
   /** The node that should hold the canvas's tab stop. */
   preferred: string | undefined
   path: ReadonlySet<string>
+  /** Links off the path fade even when they touch a lit node (highlighted nodes and their tree). */
+  fadeOtherLinks: boolean
   dim: (key: string) => boolean
   selected: string | null
   /** Nodes to bring into view when they change (a focus, a search pick). */
@@ -552,8 +561,8 @@ function CodeGraphCanvas({
     [graph, boxes, mapTone, measured],
   )
   const edges = React.useMemo(
-    () => flowEdges(graph, { dim, path, selected }),
-    [graph, dim, path, selected],
+    () => flowEdges(graph, { dim, path, fadeOtherLinks, selected }),
+    [graph, dim, path, fadeOtherLinks, selected],
   )
 
   // The first view: the framed nodes, else the whole graph.

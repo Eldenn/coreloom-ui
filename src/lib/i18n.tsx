@@ -3377,6 +3377,10 @@ const en = {
     highlightedJoined: 'Links join them all.',
     highlightedApart: (sets: number, nodes: number) =>
       sets === nodes ? 'No links join them.' : `Links join them in ${sets} separate sets.`,
+    highlightedThrough: (names: string, more: number) =>
+      more > 0 ? `Joined through: ${names} and ${more} more.` : `Joined through: ${names}.`,
+    joins: 'joins highlighted nodes',
+    joinsInside: (n: number) => `${n} joining highlighted nodes inside`,
     selected: (name: string) => `${name} selected.`,
     focused: (name: string) => `Showing the links of ${name}.`,
     keys: 'Arrow keys move between nodes, Enter opens, Space selects, plus and minus expand and collapse a group, Escape clears the selection.',
@@ -7043,6 +7047,13 @@ const fr: Messages = {
       sets === nodes
         ? 'Aucun lien ne les relie.'
         : `Des liens les relient en ${sets} ensembles séparés.`,
+    highlightedThrough: (names, more) =>
+      more > 0 ? `Reliés par : ${names} et ${more} de plus.` : `Reliés par : ${names}.`,
+    joins: 'relie des nœuds mis en avant',
+    joinsInside: (n) =>
+      n === 1
+        ? '1 à l’intérieur relie des nœuds mis en avant'
+        : `${n} à l’intérieur relient des nœuds mis en avant`,
     selected: (name) => `${name} sélectionné.`,
     focused: (name) => `Affichage des liens de ${name}.`,
     keys: 'Les flèches passent d’un nœud à l’autre, Entrée ouvre, Espace sélectionne, plus et moins déplient et replient un groupe, Échap efface la sélection.',

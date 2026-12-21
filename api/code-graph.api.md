@@ -143,6 +143,7 @@ CodeGraphCanvas.mapTone: (key: string) => CodeGraphTone
 CodeGraphCanvas.order: readonly string[]
 CodeGraphCanvas.preferred: string | undefined
 CodeGraphCanvas.path: ReadonlySet<string>
+CodeGraphCanvas.fadeOtherLinks: boolean
 CodeGraphCanvas.dim: (key: string) => boolean
 CodeGraphCanvas.selected: string | null
 CodeGraphCanvas.fitTo: readonly string[] | null
@@ -210,13 +211,14 @@ type LitPath = {}
 LitPath.edges: ReadonlySet<string>
 LitPath.nodes: ReadonlySet<string>
 LitPath.marks: ReadonlyMap<string, CodeGraphHighlight>
+LitPath.joins: ReadonlyMap<string, CodeGraphHighlight>
 LitPath.text: string
 type ResolvedKind = {}
 ResolvedKind.label: string
 ResolvedKind.icon: import("lucide-react").LucideIcon
 ResolvedKind.shape: NonNullable<'frame' | 'box' | 'pill' | undefined>
 function useDim(neighbours: ReadonlySet<string> | null, lit: LitPath) => (key: string) => boolean
-function useHighlight(highlighted: readonly string[] | null | undefined, edges: readonly CodeGraphEdge[], graph: VisibleGraph, labelOf: (key: string) => string) => LitPath & { keys: ReadonlySet<string>; }
+function useHighlight(highlighted: readonly string[] | null | undefined, edges: readonly CodeGraphEdge[], graph: VisibleGraph, labelOf: (key: string) => string) => LitPath & { keys: ReadonlySet<string>; through: ReadonlySet<string>; }
 function useKindResolver(kinds: CodeGraphKinds | undefined) => (kind: string) => ResolvedKind
 function useLit(path: LitPath, highlight: LitPath) => LitPath
 function useNodeLook({ graph, index, kindOf, statusOf, statuses, tones, selected, dim, lit, }: LookInput) => (key: string) => NodeLook
@@ -235,6 +237,7 @@ CodeGraphList.hiddenKinds: ReadonlySet<string>
 CodeGraphList.kindOf: (kind: string) => ResolvedKind
 CodeGraphList.statuses: Readonly<Partial<Record<string, CodeGraphStatus>>> | undefined
 CodeGraphList.highlighted: ReadonlySet<string>
+CodeGraphList.joining: ReadonlySet<string>
 CodeGraphList.selected: string | null
 CodeGraphList.onSelect: (key: string) => void
 CodeGraphList.onOpen: ((key: string) => void) | undefined

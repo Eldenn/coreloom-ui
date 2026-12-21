@@ -96,7 +96,18 @@ export const Highlighted: Story = {
   },
 }
 
-/** The same nodes in the list view, which says "highlighted" on each. */
+/**
+ * Three nodes that no link joins directly: the sentence names the nodes in between, which say so
+ * too in their accessible names and in the list view. One is in a closed module.
+ */
+export const HighlightedThrough: Story = {
+  args: {
+    defaultExpanded: ['app:api', 'mod:billing'],
+    highlighted: ['app:web', 'store:redis', 'ext:stripe'],
+  },
+}
+
+/** The nodes of `Highlighted` in the list view, which says "highlighted" on each. */
 export const HighlightedList: Story = {
   args: { ...Highlighted.args, defaultView: 'list' },
 }

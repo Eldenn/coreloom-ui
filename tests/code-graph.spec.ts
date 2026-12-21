@@ -251,6 +251,71 @@ test.describe('Code graph (Components/Data display/Code graph)', () => {
     await expect(root.locator('[aria-live=polite]')).toHaveText(/^Highlighted: POST \/pay, Order, /)
   })
 
+  test('the nodes that join three highlighted ones are said, not only coloured', async ({
+    page,
+  }) => {
+    await open(page, 'highlighted-through')
+    const root = page.locator('[data-slot=code-graph]')
+    const live = root.locator('[aria-live=polite]')
+    await expect(live).toHaveText(
+      'Highlighted: web, Redis, Stripe. Links join them all. Joined through: POST /signup, POST /pay.',
+    )
+    await expect(node(page, 'POST /pay')).toHaveAccessibleName(
+      /^POST \/pay, Route, joins highlighted nodes,/,
+    )
+    // A closed group stands for the ones it holds.
+    await expect(node(page, 'Accounts')).toHaveAccessibleName(
+      /^Accounts, Module, 1 joining highlighted nodes inside,/,
+    )
+    await expect(node(page, 'Orders')).not.toHaveAccessibleName(/highlighted/)
+    // Every link off the tree fades, those that touch a lit node too: the tree reads without colour.
+    const links = await graph(page)
+      .locator('.react-flow__edge-path')
+      .evaluateAll((paths) =>
+        paths.map((path) => ({
+          lit: path instanceof SVGElement && path.style.stroke.includes('primary'),
+          faded: getComputedStyle(path).opacity !== '1',
+        })),
+      )
+    expect(links.filter((link) => link.lit)).toHaveLength(4)
+    expect(links.filter((link) => link.lit === link.faded)).toEqual([])
+    await page.getByRole('radio', { name: 'List' }).click()
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    await expect(button('POST /pay')).toHaveAccessibleDescription(/^joins highlighted nodes /)
+    await expect(button('GET /me')).not.toHaveAccessibleDescription(/highlighted/)
+    await expect(page.getByText('joins highlighted nodes', { exact: true })).toHaveCount(2)
+  })
+
+  test('highlighted nodes are joined through what the filters show', async ({ page }) => {
+    await open(page, 'highlighted-through')
+    const live = page.locator('[data-slot=code-graph] [aria-live=polite]')
+    await page.getByRole('button', { name: 'Kinds' }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Route' }).click()
+    await page.keyboard.press('Escape')
+    await expect(live).toHaveText('Highlighted: web, Redis, Stripe. No links join them.')
+    await expect(graph(page).locator('.react-flow__edge-path[style*="primary"]')).toHaveCount(0)
+  })
+
+  test('a selection is announced without the highlighted sentence again', async ({ page }) => {
+    await open(page, 'highlighted')
+    const live = page.locator('[data-slot=code-graph] [aria-live=polite]')
+    await expect(live).toHaveCount(1)
+    // A polite region reads the parts that change.
+    await live.evaluate((region) => {
+      const w = window as unknown as { __said: string[] }
+      w.__said = []
+      new MutationObserver((records) => {
+        for (const { target, addedNodes } of records)
+          for (const changed of addedNodes.length ? addedNodes : [target])
+            w.__said.push(changed.textContent?.trim() ?? '')
+      }).observe(region, { subtree: true, childList: true, characterData: true })
+    })
+    await node(page, 'web').click()
+    await expect(live).toHaveText(/^web selected\. Highlighted: /)
+    const said = await page.evaluate(() => (window as unknown as { __said: string[] }).__said)
+    expect(said).toEqual(['web selected.'])
+  })
+
   test('the list view says which nodes are highlighted', async ({ page }) => {
     await open(page, 'highlighted-list')
     const button = (name: string) => page.getByRole('button', { name, exact: true })

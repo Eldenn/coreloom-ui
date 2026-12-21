@@ -281,6 +281,9 @@ function useDrawnGraph(
     labelOf,
     lit,
     highlighted: highlight.keys,
+    joining: highlight.through,
+    // A focus asks for all the links of its node: they stay.
+    fadeOtherLinks: highlight.edges.size > 0 && neighbours === null,
     look,
     dim,
     shownSelected,
@@ -407,6 +410,7 @@ function CanvasArea({
         order={g.order}
         preferred={shownSelected ?? g.order[0]}
         path={g.lit.edges}
+        fadeOtherLinks={g.fadeOtherLinks}
         dim={g.dim}
         selected={shownSelected}
         fitTo={a.fitTo}
@@ -470,6 +474,7 @@ function GraphBody({
       kindOf={g.kindOf}
       statuses={statusLayer ? props.statuses : undefined}
       highlighted={g.highlighted}
+      joining={g.joining}
       selected={selected}
       onSelect={(key) => {
         a.select(selected === key ? null : key)
@@ -557,8 +562,10 @@ function CodeGraph(props: CodeGraphProps) {
         hasStatuses={g.statusCounts.size > 0 && statuses !== undefined}
         fullscreen={fullscreen}
       />
+      {/* One region in two parts: a selection is read without the sentence about the path again. */}
       <p aria-live="polite" className="sr-only">
-        {[a.announcement, lit.text].filter(Boolean).join(' ')}
+        <span>{a.announcement ? `${a.announcement} ` : ''}</span>
+        <span>{lit.text}</span>
       </p>
       {lit.text ? (
         <p className="m-0 border-b border-border-subtle px-3 py-1.5 text-[12.5px] text-fg-secondary">
