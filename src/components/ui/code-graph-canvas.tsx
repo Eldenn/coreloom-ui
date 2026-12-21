@@ -73,6 +73,36 @@ function MinimapNode({
   )
 }
 
+/** The overview in the corner of the canvas, for the pointer: drag it or zoom in it to move the view. */
+function GraphMinimap({ graph, large }: { graph: VisibleGraph; large: boolean }) {
+  const keys = React.useMemo(
+    () =>
+      large
+        ? new Set(graph.nodes.filter((n) => n.group || n.parent === undefined).map((n) => n.key))
+        : null,
+    [graph, large],
+  )
+  return (
+    <MinimapKeysContext value={keys}>
+      <MiniMap<CodeGraphFlowNode>
+        className="!m-2 overflow-hidden rounded-md border border-border max-sm:hidden"
+        style={{ width: 150, height: 100 }}
+        bgColor="var(--color-card)"
+        maskColor="color-mix(in oklab, var(--color-background) 72%, transparent)"
+        nodeColor={(node) =>
+          node.data.visible.expanded ? 'transparent' : TONE_COLOUR[node.data.mapTone]
+        }
+        nodeStrokeColor={(node) =>
+          node.data.visible.expanded ? 'var(--color-border-strong)' : 'transparent'
+        }
+        pannable
+        zoomable
+        nodeComponent={MinimapNode}
+      />
+    </MinimapKeysContext>
+  )
+}
+
 /**
  * Above this many drawn nodes, only those in view are rendered, and the first view stops zooming
  * out at LARGE_FIT_ZOOM, where labels can still be read (the minimap shows the whole graph): a
@@ -324,13 +354,6 @@ function CodeGraphCanvas({
   const tabStop = focusKey !== null && boxes.has(focusKey) ? focusKey : preferred
   const { focusNode, register, stopDrawn } = useNodeFocus(canvas, boxes, tabStop)
   const large = graph.nodes.length > MANY_NODES
-  const mapKeys = React.useMemo(
-    () =>
-      large
-        ? new Set(graph.nodes.filter((n) => n.group || n.parent === undefined).map((n) => n.key))
-        : null,
-    [graph, large],
-  )
 
   const nodes = React.useMemo(
     () => flowNodes(graph, boxes, mapTone, tabStop),
@@ -377,65 +400,47 @@ function CodeGraphCanvas({
 
   return (
     <CodeGraphActionsContext value={context}>
-      <MinimapKeysContext value={mapKeys}>
-        <div
-          ref={canvas}
-          role="group"
-          aria-label={label}
-          aria-describedby={keysId}
-          tabIndex={stopDrawn ? undefined : 0}
-          onFocus={onCanvasFocus}
-          className="relative min-h-0 bg-inset/40 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
-          style={{ height }}
+      <div
+        ref={canvas}
+        role="group"
+        aria-label={label}
+        aria-describedby={keysId}
+        tabIndex={stopDrawn ? undefined : 0}
+        onFocus={onCanvasFocus}
+        className="relative min-h-0 bg-inset/40 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+        style={{ height }}
+      >
+        <p id={keysId} hidden>
+          {t.keys}
+        </p>
+        <ReactFlow<CodeGraphFlowNode, CodeGraphFlowEdge>
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={NODE_TYPES}
+          edgeTypes={EDGE_TYPES}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          nodesFocusable={false}
+          edgesFocusable={false}
+          elementsSelectable={false}
+          onlyRenderVisibleElements={large}
+          fitView
+          fitViewOptions={{
+            padding: 0.12,
+            maxZoom: 1,
+            minZoom: large ? LARGE_FIT_ZOOM : undefined,
+          }}
+          minZoom={0.02}
+          zIndexMode="manual"
+          maxZoom={2}
+          proOptions={{ hideAttribution: true }}
+          deleteKeyCode={null}
+          ariaLabelConfig={{ 'minimap.ariaLabel': t.minimap }}
         >
-          <p id={keysId} hidden>
-            {t.keys}
-          </p>
-          <ReactFlow<CodeGraphFlowNode, CodeGraphFlowEdge>
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={NODE_TYPES}
-            edgeTypes={EDGE_TYPES}
-            nodesDraggable={false}
-            nodesConnectable={false}
-            nodesFocusable={false}
-            edgesFocusable={false}
-            elementsSelectable={false}
-            onlyRenderVisibleElements={large}
-            fitView
-            fitViewOptions={{
-              padding: 0.12,
-              maxZoom: 1,
-              minZoom: large ? LARGE_FIT_ZOOM : undefined,
-            }}
-            minZoom={0.02}
-            zIndexMode="manual"
-            maxZoom={2}
-            proOptions={{ hideAttribution: true }}
-            deleteKeyCode={null}
-            ariaLabelConfig={{ 'minimap.ariaLabel': t.minimap }}
-          >
-            <CanvasButtons />
-            {minimap ? (
-              <MiniMap<CodeGraphFlowNode>
-                className="!m-2 overflow-hidden rounded-md border border-border max-sm:hidden"
-                style={{ width: 150, height: 100 }}
-                bgColor="var(--color-card)"
-                maskColor="color-mix(in oklab, var(--color-background) 72%, transparent)"
-                nodeColor={(node) =>
-                  node.data.visible.expanded ? 'transparent' : TONE_COLOUR[node.data.mapTone]
-                }
-                nodeStrokeColor={(node) =>
-                  node.data.visible.expanded ? 'var(--color-border-strong)' : 'transparent'
-                }
-                pannable
-                zoomable
-                nodeComponent={MinimapNode}
-              />
-            ) : null}
-          </ReactFlow>
-        </div>
-      </MinimapKeysContext>
+          <CanvasButtons />
+          {minimap ? <GraphMinimap graph={graph} large={large} /> : null}
+        </ReactFlow>
+      </div>
     </CodeGraphActionsContext>
   )
 }
