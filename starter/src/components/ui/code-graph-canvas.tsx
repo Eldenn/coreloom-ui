@@ -13,17 +13,18 @@ import {
   type MiniMapNodeProps,
   Position,
   ReactFlow,
-  useReactFlow,
 } from '@xyflow/react'
 import * as React from 'react'
 
 import { CanvasButtons } from '@/components/ui/code-graph-controls'
 import { graphKeyHandlers, useNodeFocus, useTabStop } from '@/components/ui/code-graph-focus'
 import {
-  type CodeGraphFrame,
-  FRAME_PADDING,
-  framedKeys,
+  FIT_PADDING,
+  type FocusRequest,
+  shownKeys,
+  useFitBoxes,
   useFrame,
+  type ViewRequests,
 } from '@/components/ui/code-graph-frame'
 import type { Box } from '@/components/ui/code-graph-layout'
 import type { VisibleGraph } from '@/components/ui/code-graph-model'
@@ -219,55 +220,101 @@ function flowEdges(
 }
 
 /**
- * The view and the focus following the graph: `fitTo` (a focus, a search pick) is brought into
- * view once laid out (a pick may first open the groups around it), without animation under reduced
- * motion; `focusRequest` (a search pick, a group opened or closed from the keyboard, which redraws
- * the node) moves the focus to its node.
+ * The view and the focus following the graph: `fitTo` (a focus, a search pick, a group opened) is
+ * brought into view once laid out (a pick may first open the groups around it); `focusRequest` (a
+ * search pick, a group opened or closed from the keyboard, which redraws the node) moves the focus
+ * to its node.
  */
 function useFollow({
-  fitTo,
-  fittedFirst,
-  focusRequest,
+  requests,
   boxes,
-  focusNode,
+  onFocusRequest,
 }: {
-  fitTo: readonly string[] | null
-  /** The first view already shows something else: only a later `fitTo` counts. */
-  fittedFirst: boolean
-  focusRequest: { key: string; id: number } | null
+  requests: ViewRequests
   boxes: ReadonlyMap<string, Box>
-  focusNode: (key: string) => void
+  onFocusRequest: (request: FocusRequest) => void
 }) {
-  const flow = useReactFlow()
-  const fitted = React.useRef<readonly string[] | null>(fittedFirst ? fitTo : null)
+  const { fitTo, focusRequest, onFocusMoved } = requests
+  const fit = useFitBoxes(boxes)
+  // What is drawn when the canvas mounts is React Flow's first view (`firstFit`).
+  const fitted = React.useRef(fitTo?.every((key) => boxes.has(key)) ? fitTo : null)
   React.useEffect(() => {
     if (!fitTo?.length || fitted.current === fitTo || !fitTo.every((id) => boxes.has(id))) return
     fitted.current = fitTo
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    void flow.fitView({
-      nodes: fitTo.map((id) => ({ id })),
-      padding: 0.25,
-      maxZoom: 1,
-      duration: reduce ? 0 : 300,
-    })
-  }, [fitTo, boxes, flow])
+    fit(fitTo, false)
+  }, [fitTo, boxes, fit])
 
-  const focusLatest = React.useRef(focusNode)
-  React.useEffect(() => {
-    focusLatest.current = focusNode
+  const moveFocus = React.useEffectEvent((request: FocusRequest) => {
+    onFocusRequest(request)
+    onFocusMoved(request.id)
   })
-  const focused = React.useRef(0)
   React.useEffect(() => {
-    if (!focusRequest || focused.current === focusRequest.id || !boxes.has(focusRequest.key)) return
+    if (!focusRequest || !boxes.has(focusRequest.key)) return
     // After the current task: a closing dialog hands the focus back first, then we move it.
     const timer = window.setTimeout(() => {
-      focused.current = focusRequest.id
-      focusLatest.current(focusRequest.key)
+      moveFocus(focusRequest)
     }, 0)
     return () => {
       window.clearTimeout(timer)
     }
   }, [focusRequest, boxes])
+}
+
+/**
+ * Everything that moves the view: the first one (what was asked for last, else the whole graph),
+ * then each request. Returns React Flow's options for the first.
+ */
+function useCanvasView({
+  requests,
+  settled,
+  large,
+  graph,
+  boxes,
+  order,
+  nodeFocus,
+  onFramed,
+}: {
+  requests: ViewRequests
+  settled: boolean
+  large: boolean
+  graph: VisibleGraph
+  boxes: ReadonlyMap<string, Box>
+  order: readonly string[]
+  nodeFocus: Pick<ReturnType<typeof useNodeFocus>, 'focusNode' | 'focusInPlace' | 'movePending'>
+  onFramed: (keys: readonly string[]) => void
+}): FitViewOptions {
+  const { frame, fitTo } = requests
+  const { focusNode, focusInPlace, movePending } = nodeFocus
+  const framed = React.useMemo(() => shownKeys(frame?.keys, graph, boxes), [frame, graph, boxes])
+  /** Where the focus asked for `key` goes: a large graph doesn't draw a node the frame leaves out. */
+  const besideFrame = (key: string) =>
+    large && framed.length && !framed.includes(key)
+      ? (order.find((other) => framed.includes(other)) ?? key)
+      : key
+  useFrame({
+    frame,
+    keys: framed,
+    settled,
+    large,
+    boxes,
+    onFramed: () => {
+      onFramed(framed)
+      movePending(besideFrame)
+    },
+  })
+  useFollow({
+    requests,
+    boxes,
+    onFocusRequest: ({ key, still }) => {
+      if (still) focusInPlace(besideFrame(key))
+      else focusNode(key)
+    },
+  })
+  return React.useMemo(() => {
+    const keys = framed.length ? framed : shownKeys(fitTo, graph, boxes)
+    if (keys.length) return { nodes: keys.map((id) => ({ id })), padding: FIT_PADDING, maxZoom: 1 }
+    return { padding: 0.12, maxZoom: 1, minZoom: large ? LARGE_FIT_ZOOM : undefined }
+  }, [framed, fitTo, graph, boxes, large])
 }
 
 function CodeGraphCanvas({
@@ -281,10 +328,8 @@ function CodeGraphCanvas({
   fadeOtherLinks,
   dim,
   selected,
-  fitTo,
-  frame,
+  requests,
   settled,
-  focusRequest,
   height,
   minimap,
   label,
@@ -306,14 +351,10 @@ function CodeGraphCanvas({
   fadeOtherLinks: boolean
   dim: (key: string) => boolean
   selected: string | null
-  /** Nodes to bring into view when they change (a focus, a search pick). */
-  fitTo: readonly string[] | null
-  /** The app's request to bring nodes into view: a new object is a new request. */
-  frame: CodeGraphFrame | null
+  /** What to bring into view, and the node to move the focus to. */
+  requests: ViewRequests
   /** `graph` and `boxes` are the current state's, not the last ones shown while it is laid out. */
   settled: boolean
-  /** A node to move the focus to once it is drawn (`id` changes for each request). */
-  focusRequest: { key: string; id: number } | null
   height: number | string
   minimap: boolean
   label: string
@@ -330,9 +371,18 @@ function CodeGraphCanvas({
     order,
     preferred,
   })
-  const { focusNode, focusInPlace, register, stopDrawn, onCanvasFocus, onCanvasBlur } =
-    useNodeFocus({ canvas, boxes, tabStop, onLost: onNodeLost })
+  const nodeFocus = useNodeFocus({ canvas, boxes, tabStop, onLost: onNodeLost })
   const large = graph.nodes.length > MANY_NODES
+  const firstFit = useCanvasView({
+    requests,
+    settled,
+    large,
+    graph,
+    boxes,
+    order,
+    nodeFocus,
+    onFramed,
+  })
 
   // React Flow fits its first view once it has measured the first graph; it needs no measure of a
   // later one (a group opened), which on a large graph would draw every node again.
@@ -347,23 +397,12 @@ function CodeGraphCanvas({
     [graph, dim, path, fadeOtherLinks, selected],
   )
 
-  // The first view: the framed nodes, else the whole graph.
-  const firstFit = React.useMemo((): FitViewOptions => {
-    const framed = framedKeys(frame, graph, boxes)
-    if (framed.length)
-      return { nodes: framed.map((id) => ({ id })), padding: FRAME_PADDING, maxZoom: 1 }
-    return { padding: 0.12, maxZoom: 1, minZoom: large ? LARGE_FIT_ZOOM : undefined }
-  }, [frame, graph, boxes, large])
-  // A focus or a search pick brings its nodes into view; a focus asked for by the graph lands.
-  useFollow({ fitTo, fittedFirst: firstFit.nodes !== undefined, focusRequest, boxes, focusNode })
-  useFrame({ frame, settled, large, graph, boxes, onFramed })
-
   const { onKeyDown, onCanvasKeyDown } = graphKeyHandlers({
     graph,
     boxes,
     order,
     tabStop,
-    focusNode,
+    focusNode: nodeFocus.focusNode,
     onOpen: actions.open,
     onEscape,
     onExpand,
@@ -372,12 +411,12 @@ function CodeGraphCanvas({
     ...actions,
     toggle: (key) => {
       // The chevron pressed goes away with the group it redraws: the node keeps the focus.
-      focusInPlace(key)
+      nodeFocus.focusInPlace(key)
       actions.toggle(key)
     },
     onKeyDown,
     onFocus: onNodeFocus,
-    register,
+    register: nodeFocus.register,
     look,
     tabStop,
   }
@@ -390,9 +429,9 @@ function CodeGraphCanvas({
         role="group"
         aria-label={label}
         aria-describedby={keysId}
-        tabIndex={stopDrawn ? -1 : 0}
-        onFocus={onCanvasFocus}
-        onBlur={onCanvasBlur}
+        tabIndex={nodeFocus.stopDrawn ? -1 : 0}
+        onFocus={nodeFocus.onCanvasFocus}
+        onBlur={nodeFocus.onCanvasBlur}
         onKeyDown={onCanvasKeyDown}
         className="relative min-h-0 bg-inset/40 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
         style={{ height }}

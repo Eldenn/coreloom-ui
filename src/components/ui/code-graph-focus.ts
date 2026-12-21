@@ -95,12 +95,18 @@ function useNodeFocus({
         zoom: Math.max(flow.getZoom(), 0.6),
         duration: 0,
       })
-    if (button) button.focus({ preventScroll: true })
-    else pending.current = key
+    pending.current = button ? null : key
+    button?.focus({ preventScroll: true })
   }
-  /** Focuses a drawn node where it is, without moving the view. */
+  /** Focuses a node where it is, without moving the view: now, or once it is drawn. */
   const focusInPlace = (key: string) => {
-    buttons.current.get(key)?.focus({ preventScroll: true })
+    const button = buttons.current.get(key)
+    pending.current = button ? null : key
+    button?.focus({ preventScroll: true })
+  }
+  /** The view is going elsewhere: a node still to be drawn may never be, another takes the focus. */
+  const movePending = (instead: (key: string) => string) => {
+    if (pending.current !== null) focusInPlace(instead(pending.current))
   }
   const register = React.useCallback(
     (key: string, element: HTMLButtonElement | null) => {
@@ -133,15 +139,30 @@ function useNodeFocus({
   )
   // Without a drawn tab stop (it is out of view on a large graph), the canvas itself takes the Tab
   // and hands the focus to that node. A press on the background focuses the canvas too: it must
-  // not move the view.
+  // not move the view. Nor must the window coming back to the front: the browser then sends the
+  // blur and the focus again, and the canvas is the document's active element all along.
+  const away = React.useRef(false)
   const onCanvasFocus = (event: React.FocusEvent) => {
-    if (event.target !== event.currentTarget || lost.current !== null) return
+    if (event.target !== event.currentTarget) return
+    const back = away.current
+    away.current = false
+    if (back || lost.current !== null) return
     if (tabStop !== undefined && event.currentTarget.matches(':focus-visible')) focusNode(tabStop)
   }
   const onCanvasBlur = (event: React.FocusEvent) => {
-    if (event.target === event.currentTarget) lost.current = null
+    if (event.target !== event.currentTarget) return
+    away.current = document.activeElement === event.currentTarget
+    if (!away.current) lost.current = null
   }
-  return { focusNode, focusInPlace, register, stopDrawn, onCanvasFocus, onCanvasBlur }
+  return {
+    focusNode,
+    focusInPlace,
+    movePending,
+    register,
+    stopDrawn,
+    onCanvasFocus,
+    onCanvasBlur,
+  }
 }
 
 /**

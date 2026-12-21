@@ -235,4 +235,138 @@ test.describe('Code graph frame', () => {
     )
     expect(most).toBeLessThan(250)
   })
+
+  for (const [delay, when] of [
+    [0, 'with'],
+    [150, 'while the view moves after'],
+  ] as const)
+    test(`a frame that comes ${when} a search pick wins, and the pick keeps the focus`, async ({
+      page,
+    }) => {
+      await open(page, 'system')
+      await page.getByRole('button', { name: /^Search/ }).click()
+      await page.getByRole('option', { name: /SendWelcome/ }).evaluate(
+        (option, [storyId, frame, ms]) => {
+          const { __STORYBOOK_ADDONS_CHANNEL__: channel } = window as unknown as {
+            __STORYBOOK_ADDONS_CHANNEL__: { emit: (event: string, payload: unknown) => void }
+          }
+          const send = () => {
+            channel.emit('updateStoryArgs', { storyId, updatedArgs: { frame } })
+          }
+          ;(option as HTMLElement).click()
+          if (ms) window.setTimeout(send, ms)
+          else send()
+        },
+        [`${ID}system`, { keys: ['app:web', 'ext:postmark'], id: 1 }, delay] as const,
+      )
+      // The pick opened the groups around its node.
+      await expect(node(page, 'SendWelcome')).toBeFocused()
+      await settledView(page)
+      expect(await inView(page, ['web', 'Postmark'])).toBe(true)
+    })
+
+  for (const delay of [0, 50, 150])
+    test(`a frame ${String(delay)} ms after a group is opened on a large graph wins`, async ({
+      page,
+    }) => {
+      await open(page, 'five-hundred-nodes')
+      await setProps(page, 'five-hundred-nodes', { frame: { keys: ['app:3/mod:5'] } })
+      await node(page, 'Module 4.6').click()
+      const panel = (name: string) => page.locator('button[aria-expanded]', { hasText: name })
+      await panel('Collapse Module 4.6').click()
+      await expect(node(page, FAR.labels[0])).toHaveCount(0)
+      await settledView(page)
+      await panel('Expand Module 4.6').evaluate(
+        (button, [storyId, frame, ms]) => {
+          const { __STORYBOOK_ADDONS_CHANNEL__: channel } = window as unknown as {
+            __STORYBOOK_ADDONS_CHANNEL__: { emit: (event: string, payload: unknown) => void }
+          }
+          ;(button as HTMLElement).click()
+          window.setTimeout(() => {
+            channel.emit('updateStoryArgs', { storyId, updatedArgs: { frame } })
+          }, ms)
+        },
+        [`${ID}five-hundred-nodes`, { keys: ['app:0/mod:0/route:0'], id: 2 }, delay] as const,
+      )
+      await expect(panel('Collapse Module 4.6')).toBeVisible()
+      await expect.poll(() => inView(page, ['route 1.1.1'])).toBe(true)
+      await expect(page.locator('[data-slot=code-graph]')).not.toHaveAttribute('aria-busy', 'true')
+      await settledView(page)
+      expect(await inView(page, ['route 1.1.1'])).toBe(true)
+    })
+
+  test('a group opened from the keyboard, then a frame: the frame keeps the view', async ({
+    page,
+  }) => {
+    await open(page, 'five-hundred-nodes')
+    await setProps(page, 'five-hundred-nodes', { frame: { keys: ['app:3/mod:5'] } })
+    await node(page, 'Module 4.6').focus()
+    await page.keyboard.press('-')
+    await expect(node(page, FAR.labels[0])).toHaveCount(0)
+    await page.keyboard.press('+')
+    await setProps(page, 'five-hundred-nodes', { frame: { keys: ['app:0/mod:0/route:0'], id: 2 } })
+    await expect(page.locator('[data-slot=code-graph]')).not.toHaveAttribute('aria-busy', 'true')
+    await expect.poll(() => inView(page, ['route 1.1.1'])).toBe(true)
+    await settledView(page)
+    expect(await inView(page, ['route 1.1.1'])).toBe(true)
+    // The group is out of view, so no longer drawn: the focus is on the framed node.
+    await expect(node(page, 'route 1.1.1')).toBeFocused()
+  })
+
+  for (const wait of ['while it is laid out', 'once it is applied'])
+    test(`a search pick after a frame wins, ${wait}`, async ({ page }) => {
+      await open(page, 'framed')
+      const cancel = page.getByRole('button', { name: 'Only an open order can be cancelled' })
+      if (wait === 'once it is applied') {
+        await cancel.click()
+        await expect.poll(() => inView(page, CANCEL)).toBe(true)
+        await settledView(page)
+      }
+      await page.getByRole('button', { name: /^Search/ }).click()
+      await page.getByRole('option', { name: /SendWelcome/ }).evaluate((option, first) => {
+        const rule = [...document.querySelectorAll('button')].find((button) =>
+          button.textContent.includes('Only an open order'),
+        )
+        if (first) rule?.click()
+        window.setTimeout(() => {
+          ;(option as HTMLElement).click()
+        }, 0)
+      }, wait !== 'once it is applied')
+      await expect(node(page, 'SendWelcome')).toBeFocused()
+      await settledView(page)
+      expect(await inView(page, ['SendWelcome'])).toBe(true)
+      // The frame's nodes are laid out, and the view isn't on them.
+      await expect(node(page, 'orders')).toHaveCount(1)
+      expect(await inView(page, CANCEL)).toBe(false)
+      // Still the last request once the graph comes back from the list view.
+      await page.getByRole('radio', { name: 'List' }).click()
+      await page.getByRole('radio', { name: 'Graph' }).click()
+      await expect.poll(() => inView(page, ['SendWelcome'])).toBe(true)
+      await settledView(page)
+      expect(await inView(page, CANCEL)).toBe(false)
+    })
+
+  test('coming back to the window leaves the view of a large graph where it was', async ({
+    page,
+  }) => {
+    await open(page, 'five-hundred-nodes')
+    await node(page, 'service-1').focus()
+    await page.keyboard.press('Shift')
+    const canvas = graph(page)
+    const area = await boxOf(canvas)
+    await page.mouse.move(area.x + area.width - 200, area.y + area.height - 160)
+    await expect(async () => {
+      await page.mouse.wheel(0, -400)
+      await expect(canvas).toBeFocused({ timeout: 200 })
+    }).toPass()
+    const view = await settledView(page)
+    // What the browser sends when the window loses the focus, then has it again: the canvas stays
+    // the document's active element all along.
+    await canvas.evaluate((el) => {
+      el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+      el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+    })
+    expect(await settledView(page)).toBe(view)
+    await expect(canvas).toBeFocused()
+  })
 })

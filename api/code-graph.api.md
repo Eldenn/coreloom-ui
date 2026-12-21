@@ -146,12 +146,8 @@ CodeGraphCanvas.path: ReadonlySet<string>
 CodeGraphCanvas.fadeOtherLinks: boolean
 CodeGraphCanvas.dim: (key: string) => boolean
 CodeGraphCanvas.selected: string | null
-CodeGraphCanvas.fitTo: readonly string[] | null
-CodeGraphCanvas.frame: CodeGraphFrame | null
+CodeGraphCanvas.requests: ViewRequests
 CodeGraphCanvas.settled: boolean
-CodeGraphCanvas.focusRequest: {}
-CodeGraphCanvas.focusRequest.key: string
-CodeGraphCanvas.focusRequest.id: number
 CodeGraphCanvas.height: string | number
 CodeGraphCanvas.minimap: boolean
 CodeGraphCanvas.label: string
@@ -469,7 +465,7 @@ function useCodeGraphLayout<G extends LayoutGraph>(graph: G, previous: CodeGraph
 
 ```ts
 function graphKeyHandlers({ graph, boxes, order, tabStop, focusNode, onOpen, onEscape, onExpand, }: { graph: VisibleGraph; boxes: ReadonlyMap<string, Box>; order: readonly string[]; tabStop: string | undefined; focusNode: (key: string) => void; onOpen: (key: string) => void; onEscape: () => void; onExpand: (key: string, open: boolean) => void; }) => { onKeyDown: (event: React.KeyboardEvent, key: string) => void; onCanvasKeyDown: (event: React.KeyboardEvent) => void; }
-function useNodeFocus({ canvas, boxes, tabStop, onLost, }: { canvas: React.RefObject<HTMLDivElement | null>; boxes: ReadonlyMap<string, Box>; tabStop: string | undefined; onLost: () => void; }) => { focusNode: (key: string) => void; focusInPlace: (key: string) => void; register: (key: string, element: HTMLButtonElement | null) => void; stopDrawn: boolean; onCanvasFocus: (event: React.FocusEvent) => void; onCanvasBlur: (event: React.FocusEvent) => void; }
+function useNodeFocus({ canvas, boxes, tabStop, onLost, }: { canvas: React.RefObject<HTMLDivElement | null>; boxes: ReadonlyMap<string, Box>; tabStop: string | undefined; onLost: () => void; }) => { focusNode: (key: string) => void; focusInPlace: (key: string) => void; movePending: (instead: (key: string) => string) => void; register: (key: string, element: HTMLButtonElement | null) => void; stopDrawn: boolean; onCanvasFocus: (event: React.FocusEvent) => void; onCanvasBlur: (event: React.FocusEvent) => void; }
 function useTabStop({ canvas, boxes, order, preferred, }: { canvas: React.RefObject<HTMLDivElement | null>; boxes: ReadonlyMap<string, Box>; order: readonly string[]; preferred: string | undefined; }) => { tabStop: string | undefined; onNodeFocus: (key: string) => void; onNodeLost: () => void; onFramed: (keys: readonly string[]) => void; }
 ```
 
@@ -479,8 +475,18 @@ function useTabStop({ canvas, boxes, order, preferred, }: { canvas: React.RefObj
 type CodeGraphFrame = {}
 CodeGraphFrame.keys: readonly string[]
 CodeGraphFrame.id?: string | number | undefined
-const FRAME_PADDING: 0.25
-function framedKeys(frame: CodeGraphFrame | null, graph: VisibleGraph, boxes: ReadonlyMap<string, Box>) => string[]
-function useFrame({ frame, settled, large, graph, boxes, onFramed, }: { frame: CodeGraphFrame | null; settled: boolean; large: boolean; graph: VisibleGraph; boxes: ReadonlyMap<string, Box>; onFramed: (keys: readonly string[]) => void; }) => void
-function useFrameRequest(frame: CodeGraphFrame | null | undefined) => CodeGraphFrame | null
+const FIT_PADDING: 0.25
+type FocusRequest = {}
+FocusRequest.key: string
+FocusRequest.id: number
+FocusRequest.still: boolean
+function shownKeys(keys: readonly string[] | null | undefined, graph: VisibleGraph, boxes: ReadonlyMap<string, Box>) => string[]
+function useFitBoxes(boxes: ReadonlyMap<string, Box>) => (keys: readonly string[], jump: boolean) => void
+function useFrame({ frame, keys, settled, large, boxes, onFramed, }: { frame: CodeGraphFrame | null; keys: readonly string[]; settled: boolean; large: boolean; boxes: ReadonlyMap<string, Box>; onFramed: () => void; }) => void
+function useViewRequests(prop: CodeGraphFrame | null | undefined, graph: VisibleGraph) => { requests: ViewRequests; setFitTo: (fitTo: readonly string[] | null) => void; requestFocus: (key: string) => void; }
+type ViewRequests = {}
+ViewRequests.frame: CodeGraphFrame | null
+ViewRequests.fitTo: readonly string[] | null
+ViewRequests.focusRequest: FocusRequest | null
+ViewRequests.onFocusMoved: (id: number) => void
 ```

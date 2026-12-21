@@ -18,7 +18,7 @@ import {
   useFullscreen,
 } from '@/components/ui/code-graph-controls'
 import { useCodeGraphLayout } from '@/components/ui/code-graph-engine'
-import { type CodeGraphFrame, useFrameRequest } from '@/components/ui/code-graph-frame'
+import { type CodeGraphFrame, useViewRequests } from '@/components/ui/code-graph-frame'
 import {
   useDim,
   useHighlight,
@@ -80,7 +80,9 @@ interface CodeGraphProps {
   /**
    * Brings nodes into view, once per request: when `keys` or `id` changes, after the layout of
    * whatever changed with it. It opens no group (a closed one is framed for what it holds) and
-   * leaves the selection, the focus and the filters alone.
+   * leaves the selection, the focus and the filters alone. The last request wins: a search pick, a
+   * focus or a group opened on a large graph takes the place of an earlier frame, and is replaced
+   * by a later one.
    */
   frame?: CodeGraphFrame | null
   filters?: CodeGraphFilters
@@ -274,6 +276,8 @@ function useDrawnGraph(
   return {
     index,
     hiddenKinds,
+    /** The graph of the current state; `drawn` is the last one laid out. */
+    graph,
     layout,
     busy,
     drawn,
@@ -310,15 +314,12 @@ function shownInside(
 function useGraphActions(
   state: ReturnType<typeof useGraphState>,
   g: ReturnType<typeof useDrawnGraph>,
+  frame: CodeGraphFrame | null | undefined,
 ) {
   const t = useCoreloomI18n().messages.codeGraph
   const [searching, setSearching] = React.useState(false)
-  const [fitTo, setFitTo] = React.useState<readonly string[] | null>(null)
   const [announcement, setAnnouncement] = React.useState('')
-  const [focusRequest, setFocusRequest] = React.useState<{ key: string; id: number } | null>(null)
-  const requestFocus = (key: string) => {
-    setFocusRequest((last) => ({ key, id: (last?.id ?? 0) + 1 }))
-  }
+  const { requests, setFitTo, requestFocus } = useViewRequests(frame, g.graph)
   const { focus, expanded } = state
   const select = (key: string | null) => {
     state.setSelected(key)
@@ -360,8 +361,7 @@ function useGraphActions(
   return {
     searching,
     setSearching,
-    fitTo,
-    focusRequest,
+    requests,
     announcement,
     select,
     toggleFocus,
@@ -388,7 +388,6 @@ function CanvasArea({
 }) {
   const t = useCoreloomI18n().messages.codeGraph
   const { selected, expanded } = state
-  const frame = useFrameRequest(props.frame)
   if (!g.layout)
     return (
       <div
@@ -413,10 +412,8 @@ function CanvasArea({
         fadeOtherLinks={g.fadeOtherLinks}
         dim={g.dim}
         selected={shownSelected}
-        fitTo={a.fitTo}
-        frame={frame}
+        requests={a.requests}
         settled={!g.busy}
-        focusRequest={a.focusRequest}
         height={height}
         minimap={props.minimap ?? true}
         label={props.label ?? t.label}
@@ -528,7 +525,7 @@ function CodeGraph(props: CodeGraphProps) {
   const fullscreen = useFullscreen(root)
   const [view, setView] = useView(props, root)
   const g = useDrawnGraph(props, state, statusLayer)
-  const a = useGraphActions(state, g)
+  const a = useGraphActions(state, g, props.frame)
   useSearchShortcut(root, () => {
     a.setSearching(true)
   })
