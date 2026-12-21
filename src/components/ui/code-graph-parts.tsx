@@ -204,8 +204,11 @@ function Handles() {
   )
 }
 
-/** How long after a click (ms) a second one may still make it a double click. */
-const DOUBLE_CLICK_MS = 600
+/**
+ * How long after a click (ms) a second one may still make it a double click: the slowest setting
+ * of Windows (a page can't read the person's own).
+ */
+const DOUBLE_CLICK_MS = 900
 
 /**
  * Whether the node was just clicked, and a way to say so. React Flow zooms in on a double click or
