@@ -9,7 +9,7 @@
 import { ReactFlowProvider } from '@xyflow/react'
 import * as React from 'react'
 
-import { CodeGraphCanvas } from '@/components/ui/code-graph-canvas'
+import { CodeGraphCanvas, MANY_NODES } from '@/components/ui/code-graph-canvas'
 import {
   CodeGraphToolbar,
   type CodeGraphView,
@@ -18,6 +18,7 @@ import {
   useFullscreen,
 } from '@/components/ui/code-graph-controls'
 import { useCodeGraphLayout } from '@/components/ui/code-graph-engine'
+import { type CodeGraphFrame, useFrameRequest } from '@/components/ui/code-graph-frame'
 import {
   useDim,
   useHighlight,
@@ -34,6 +35,7 @@ import {
   type CodeGraphEdge,
   type CodeGraphFilters,
   type CodeGraphNode,
+  type GraphIndex,
   indexGraph,
   neighboursOf,
   visibleGraph,
@@ -75,6 +77,12 @@ interface CodeGraphProps {
    * short chains for more. The rest fades. Keys that aren't in the graph are ignored.
    */
   highlighted?: readonly string[] | null
+  /**
+   * Brings nodes into view, once per request: when `keys` or `id` changes, after the layout of
+   * whatever changed with it. It opens no group (a closed one is framed for what it holds) and
+   * leaves the selection, the focus and the filters alone.
+   */
+  frame?: CodeGraphFrame | null
   filters?: CodeGraphFilters
   defaultFilters?: CodeGraphFilters
   onFiltersChange?: (filters: CodeGraphFilters) => void
@@ -284,6 +292,17 @@ function useDrawnGraph(
   }
 }
 
+/** The nodes drawn in a group once it is open: its children, without the kinds filtered out. */
+function shownInside(
+  index: GraphIndex,
+  key: string,
+  hiddenKinds: ReadonlySet<string>,
+): readonly string[] {
+  return (index.children.get(key) ?? []).filter(
+    (child) => !hiddenKinds.has(index.byKey.get(child)?.kind ?? ''),
+  )
+}
+
 /** What people do to the graph: select, focus, expand, search; with what to announce and show. */
 function useGraphActions(
   state: ReturnType<typeof useGraphState>,
@@ -314,6 +333,10 @@ function useGraphActions(
     if (open) next.add(key)
     else next.delete(key)
     state.setExpanded(next)
+    // On a large graph, what the group holds may be laid out out of view, where nothing is drawn.
+    const inside = open ? shownInside(g.index, key, g.hiddenKinds) : []
+    if (inside.length && g.drawn.nodes.length + inside.length > MANY_NODES)
+      setFitTo([key, ...inside])
   }
   const pick = (key: string) => {
     setSearching(false)
@@ -362,6 +385,7 @@ function CanvasArea({
 }) {
   const t = useCoreloomI18n().messages.codeGraph
   const { selected, expanded } = state
+  const frame = useFrameRequest(props.frame)
   if (!g.layout)
     return (
       <div
@@ -386,6 +410,8 @@ function CanvasArea({
         dim={g.dim}
         selected={shownSelected}
         fitTo={a.fitTo}
+        frame={frame}
+        settled={!g.busy}
         focusRequest={a.focusRequest}
         height={height}
         minimap={props.minimap ?? true}
@@ -571,6 +597,7 @@ export {
   CodeGraph,
   type CodeGraphEdge,
   type CodeGraphFilters,
+  type CodeGraphFrame,
   type CodeGraphKind,
   type CodeGraphKinds,
   type CodeGraphNode,

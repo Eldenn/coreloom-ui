@@ -6,10 +6,23 @@
 // Escape clears), links drawn by count, a minimap, and the view following the selected node.
 import '@xyflow/react/dist/base.css'
 
-import { MarkerType, MiniMap, type MiniMapNodeProps, ReactFlow, useReactFlow } from '@xyflow/react'
+import {
+  type FitViewOptions,
+  MarkerType,
+  MiniMap,
+  type MiniMapNodeProps,
+  ReactFlow,
+  useReactFlow,
+} from '@xyflow/react'
 import * as React from 'react'
 
 import { CanvasButtons } from '@/components/ui/code-graph-controls'
+import {
+  type CodeGraphFrame,
+  FRAME_PADDING,
+  framedKeys,
+  useFrame,
+} from '@/components/ui/code-graph-frame'
 import { type Box, nextInDirection } from '@/components/ui/code-graph-layout'
 import type { VisibleGraph } from '@/components/ui/code-graph-model'
 import {
@@ -206,11 +219,18 @@ function moveTarget(
  * drawn again (its group opened or closed) takes it back; else the canvas holds it, until the tab
  * stop's node is drawn or an arrow key goes to it.
  */
-function useNodeFocus(
-  canvas: React.RefObject<HTMLDivElement | null>,
-  boxes: ReadonlyMap<string, Box>,
-  tabStop: string | undefined,
-) {
+function useNodeFocus({
+  canvas,
+  boxes,
+  tabStop,
+  onLost,
+}: {
+  canvas: React.RefObject<HTMLDivElement | null>
+  boxes: ReadonlyMap<string, Box>
+  tabStop: string | undefined
+  /** The focused node went away for good and the canvas holds the focus. */
+  onLost: () => void
+}) {
   const flow = useReactFlow()
   const buttons = React.useRef(new Map<string, HTMLButtonElement>())
   const pending = React.useRef<string | null>(null)
@@ -227,7 +247,14 @@ function useNodeFocus(
   React.useEffect(() => {
     stop.current = tabStop
     sync()
-  }, [tabStop, sync])
+    // The canvas holds the focus of a node that went away: the new tab stop takes it.
+    if (tabStop !== undefined && lost.current !== null && document.activeElement === canvas.current)
+      buttons.current.get(tabStop)?.focus({ preventScroll: true })
+  }, [tabStop, canvas, sync])
+  const reportLost = React.useRef(onLost)
+  React.useEffect(() => {
+    reportLost.current = onLost
+  })
   const focusNode = (key: string) => {
     const button = buttons.current.get(key)
     const box = boxes.get(key)
@@ -262,9 +289,10 @@ function useNodeFocus(
           // Once React has finished: the same node may be drawn again in the same go.
           queueMicrotask(() => {
             if (lost.current !== key) return
-            if (document.activeElement === document.body)
+            if (document.activeElement === document.body) {
               canvas.current?.focus({ preventScroll: true })
-            else lost.current = null
+              reportLost.current()
+            } else lost.current = null
           })
         }
         buttons.current.delete(key)
@@ -300,14 +328,22 @@ function useNodeFocus(
  * motion; `focusRequest` (a search pick, a group opened or closed from the keyboard, which redraws
  * the node) moves the focus to its node.
  */
-function useFollow(
-  fitTo: readonly string[] | null,
-  focusRequest: { key: string; id: number } | null,
-  boxes: ReadonlyMap<string, Box>,
-  focusNode: (key: string) => void,
-) {
+function useFollow({
+  fitTo,
+  fittedFirst,
+  focusRequest,
+  boxes,
+  focusNode,
+}: {
+  fitTo: readonly string[] | null
+  /** The first view already shows something else: only a later `fitTo` counts. */
+  fittedFirst: boolean
+  focusRequest: { key: string; id: number } | null
+  boxes: ReadonlyMap<string, Box>
+  focusNode: (key: string) => void
+}) {
   const flow = useReactFlow()
-  const fitted = React.useRef<readonly string[] | null>(null)
+  const fitted = React.useRef<readonly string[] | null>(fittedFirst ? fitTo : null)
   React.useEffect(() => {
     if (!fitTo?.length || fitted.current === fitTo || !fitTo.every((id) => boxes.has(id))) return
     fitted.current = fitTo
@@ -338,6 +374,90 @@ function useFollow(
   }, [focusRequest, boxes])
 }
 
+/**
+ * The node that holds the canvas's tab stop: the last one focused, else `preferred`. Once the app
+ * has framed nodes, the Tab key comes in at the first of them, so that it doesn't undo the frame;
+ * a node that has the focus keeps it, unless the frame leaves it out of view and it goes away.
+ */
+function useTabStop({
+  canvas,
+  boxes,
+  order,
+  preferred,
+}: {
+  canvas: React.RefObject<HTMLDivElement | null>
+  boxes: ReadonlyMap<string, Box>
+  order: readonly string[]
+  preferred: string | undefined
+}) {
+  const [last, setLast] = React.useState<string | null>(null)
+  // The first framed node, until a node takes the focus.
+  const framed = React.useRef<string | null>(null)
+  const onNodeFocus = (key: string) => {
+    framed.current = null
+    setLast(key)
+  }
+  const onNodeLost = () => {
+    if (framed.current !== null) setLast(framed.current)
+  }
+  const onFramed = (keys: readonly string[]) => {
+    const shown = new Set(keys)
+    framed.current = order.find((key) => shown.has(key)) ?? null
+    const active = document.activeElement
+    const onNode = active?.hasAttribute('data-code-graph-node') && canvas.current?.contains(active)
+    if (!onNode) onNodeLost()
+  }
+  const tabStop = last !== null && boxes.has(last) ? last : preferred
+  return { tabStop, onNodeFocus, onNodeLost, onFramed }
+}
+
+/** The keys of a node, and those of the canvas while it holds the focus itself. */
+function graphKeyHandlers({
+  graph,
+  boxes,
+  order,
+  tabStop,
+  focusNode,
+  onOpen,
+  onEscape,
+  onExpand,
+}: {
+  graph: VisibleGraph
+  boxes: ReadonlyMap<string, Box>
+  order: readonly string[]
+  tabStop: string | undefined
+  focusNode: (key: string) => void
+  onOpen: (key: string) => void
+  onEscape: () => void
+  onExpand: (key: string, open: boolean) => void
+}) {
+  const onKeyDown = (event: React.KeyboardEvent, key: string) => {
+    const target = moveTarget(event.key, key, boxes, order)
+    if (target !== null) {
+      event.preventDefault()
+      if (target !== undefined) focusNode(target)
+      return
+    }
+    const entry = graph.nodes.find((n) => n.key === key)
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      onOpen(key)
+    } else if ((event.key === '+' || event.key === '=') && entry?.group) onExpand(key, true)
+    else if (event.key === '-' && entry) onExpand(entry.group ? key : (entry.parent ?? key), false)
+    else if (event.key === 'Escape') onEscape()
+  }
+  // While the canvas itself has the focus, a key that moves it goes back to the nodes.
+  const onCanvasKeyDown = (event: React.KeyboardEvent) => {
+    if (event.target !== event.currentTarget || tabStop === undefined) return
+    if (event.key === 'Escape') onEscape()
+    else if (moveTarget(event.key, tabStop, boxes, order) !== null) {
+      event.preventDefault()
+      focusNode(tabStop)
+    }
+  }
+  return { onKeyDown, onCanvasKeyDown }
+}
+
 function CodeGraphCanvas({
   graph,
   boxes,
@@ -349,6 +469,8 @@ function CodeGraphCanvas({
   dim,
   selected,
   fitTo,
+  frame,
+  settled,
   focusRequest,
   height,
   minimap,
@@ -371,6 +493,10 @@ function CodeGraphCanvas({
   selected: string | null
   /** Nodes to bring into view when they change (a focus, a search pick). */
   fitTo: readonly string[] | null
+  /** The app's request to bring nodes into view: a new object is a new request. */
+  frame: CodeGraphFrame | null
+  /** `graph` and `boxes` are the current state's, not the last ones shown while it is laid out. */
+  settled: boolean
   /** A node to move the focus to once it is drawn (`id` changes for each request). */
   focusRequest: { key: string; id: number } | null
   height: number | string
@@ -383,10 +509,14 @@ function CodeGraphCanvas({
   const t = useCoreloomI18n().messages.codeGraph
   const keysId = React.useId()
   const canvas = React.useRef<HTMLDivElement>(null)
-  const [focusKey, setFocusKey] = React.useState<string | null>(null)
-  const tabStop = focusKey !== null && boxes.has(focusKey) ? focusKey : preferred
+  const { tabStop, onNodeFocus, onNodeLost, onFramed } = useTabStop({
+    canvas,
+    boxes,
+    order,
+    preferred,
+  })
   const { focusNode, focusInPlace, register, stopDrawn, onCanvasFocus, onCanvasBlur } =
-    useNodeFocus(canvas, boxes, tabStop)
+    useNodeFocus({ canvas, boxes, tabStop, onLost: onNodeLost })
   const large = graph.nodes.length > MANY_NODES
 
   const nodes = React.useMemo(() => flowNodes(graph, boxes, mapTone), [graph, boxes, mapTone])
@@ -395,34 +525,27 @@ function CodeGraphCanvas({
     [graph, dim, path, selected],
   )
 
+  // The first view: the framed nodes, else the whole graph.
+  const firstFit = React.useMemo((): FitViewOptions => {
+    const framed = framedKeys(frame, graph, boxes)
+    if (framed.length)
+      return { nodes: framed.map((id) => ({ id })), padding: FRAME_PADDING, maxZoom: 1 }
+    return { padding: 0.12, maxZoom: 1, minZoom: large ? LARGE_FIT_ZOOM : undefined }
+  }, [frame, graph, boxes, large])
   // A focus or a search pick brings its nodes into view; a focus asked for by the graph lands.
-  useFollow(fitTo, focusRequest, boxes, focusNode)
+  useFollow({ fitTo, fittedFirst: firstFit.nodes !== undefined, focusRequest, boxes, focusNode })
+  useFrame({ frame, settled, large, graph, boxes, onFramed })
 
-  const onKeyDown = (event: React.KeyboardEvent, key: string) => {
-    const target = moveTarget(event.key, key, boxes, order)
-    if (target !== null) {
-      event.preventDefault()
-      if (target !== undefined) focusNode(target)
-      return
-    }
-    const entry = graph.nodes.find((n) => n.key === key)
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      actions.open(key)
-    } else if ((event.key === '+' || event.key === '=') && entry?.group) onExpand(key, true)
-    else if (event.key === '-' && entry) onExpand(entry.group ? key : (entry.parent ?? key), false)
-    else if (event.key === 'Escape') onEscape()
-  }
-  // While the canvas itself has the focus, a key that moves it goes back to the nodes.
-  const onCanvasKeyDown = (event: React.KeyboardEvent) => {
-    if (event.target !== event.currentTarget || tabStop === undefined) return
-    if (event.key === 'Escape') onEscape()
-    else if (moveTarget(event.key, tabStop, boxes, order) !== null) {
-      event.preventDefault()
-      focusNode(tabStop)
-    }
-  }
-
+  const { onKeyDown, onCanvasKeyDown } = graphKeyHandlers({
+    graph,
+    boxes,
+    order,
+    tabStop,
+    focusNode,
+    onOpen: actions.open,
+    onEscape,
+    onExpand,
+  })
   const context: CodeGraphActions = {
     ...actions,
     toggle: (key) => {
@@ -431,7 +554,7 @@ function CodeGraphCanvas({
       actions.toggle(key)
     },
     onKeyDown,
-    onFocus: setFocusKey,
+    onFocus: onNodeFocus,
     register,
     look,
     tabStop,
@@ -467,11 +590,7 @@ function CodeGraphCanvas({
           elementsSelectable={false}
           onlyRenderVisibleElements={large}
           fitView
-          fitViewOptions={{
-            padding: 0.12,
-            maxZoom: 1,
-            minZoom: large ? LARGE_FIT_ZOOM : undefined,
-          }}
+          fitViewOptions={firstFit}
           minZoom={0.02}
           zIndexMode="manual"
           // A click may slip a few pixels, on a touch screen above all: still a click.
@@ -489,4 +608,4 @@ function CodeGraphCanvas({
   )
 }
 
-export { CodeGraphCanvas, type NodeLook }
+export { CodeGraphCanvas, MANY_NODES, type NodeLook }

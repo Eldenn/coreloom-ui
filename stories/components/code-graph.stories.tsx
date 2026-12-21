@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import * as React from 'react'
 
+import { Button } from '@/components/ui/button'
 import { CodeGraph, type CodeGraphPositions } from '@/components/ui/code-graph'
 
 import { largeCodeGraph, shopEdges, shopKinds, shopNodes, shopStatuses } from './code-graph-data'
@@ -104,6 +105,60 @@ export const HighlightedList: Story = {
 export const HighlightedFrench: Story = {
   globals: { locale: 'fr' },
   args: { defaultExpanded: ['app:api', 'mod:billing'], highlighted: ['app:web', 'ext:stripe'] },
+}
+
+/** What the app shows on the graph: a business rule and the code that carries it. */
+const RULES = [
+  {
+    id: 'paid-once',
+    label: 'An order is paid once',
+    keys: ['route:billing.pay', 'table:invoices', 'ext:stripe'],
+    groups: ['app:api', 'mod:billing'],
+  },
+  {
+    id: 'cancel-open',
+    label: 'Only an open order can be cancelled',
+    keys: ['route:orders.cancel', 'entity:order', 'table:orders'],
+    groups: ['app:api', 'mod:orders'],
+  },
+]
+
+/**
+ * The app shows a rule on the graph: it opens the groups around its nodes, highlights them and
+ * brings them into view. The same button again brings the view back after the person has moved it.
+ */
+export const Framed: Story = {
+  render: function Framed(args) {
+    const [expanded, setExpanded] = React.useState<readonly string[]>(RULES[0].groups)
+    const [shown, setShown] = React.useState({ rule: RULES[0], id: 0 })
+    return (
+      <div className="flex flex-col gap-3">
+        <div role="group" aria-label="Rules" className="flex flex-wrap gap-2">
+          {RULES.map((rule) => (
+            <Button
+              key={rule.id}
+              variant="outline"
+              size="sm"
+              aria-pressed={rule === shown.rule}
+              onClick={() => {
+                setExpanded((open) => [...new Set([...open, ...rule.groups])])
+                setShown((last) => ({ rule, id: last.id + 1 }))
+              }}
+            >
+              {rule.label}
+            </Button>
+          ))}
+        </div>
+        <CodeGraph
+          {...args}
+          expanded={expanded}
+          onExpandedChange={setExpanded}
+          highlighted={shown.rule.keys}
+          frame={{ keys: shown.rule.keys, id: shown.id }}
+        />
+      </div>
+    )
+  },
 }
 
 /** Kinds filtered out: no tables, no outside services. */

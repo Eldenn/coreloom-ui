@@ -2,9 +2,9 @@
 // and collapsed from the keyboard, search, kind filters, focus and path, the list view, and the
 // main thread staying free while a 2,000-node graph is laid out in the worker. Runs on the built
 // Storybook, in the dark theme.
-import { expect, type Locator, type Page, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
-import { openStory } from './stories'
+import { boxOf, graph, ID, node, open, viewOf } from './code-graph'
 
 /**
  * The longest task (ms) the main thread may run while ELK lays out the 2,000-node story in its
@@ -27,28 +27,6 @@ const CPU_THROTTLE = Number(process.env.CODE_GRAPH_CPU_THROTTLE ?? 1)
  * checked only here; 30 s leaves more than three times the slowest of those runs.
  */
 const LARGE_GRAPH_SETTLE_MS = 30_000
-
-const ID = 'components-data-display-code-graph--'
-const open = (page: Page, story: string) => openStory(page, `${ID}${story}`, 'dark')
-const graph = (page: Page) => page.getByRole('group', { name: 'Code graph' })
-// A node's button is named "Label, kind, …".
-const node = (page: Page, label: string) =>
-  graph(page).getByRole('button', {
-    name: new RegExp(`^${label.replace(/[/.*+?^${}()|[\]\\]/g, '\\$&')},`),
-  })
-
-/** The canvas's pan and zoom, as React Flow writes them. */
-const viewOf = (page: Page) =>
-  graph(page)
-    .locator('.react-flow__viewport')
-    .evaluate((el) => (el as HTMLElement).style.transform)
-
-/** Where an element is drawn; fails when it isn't. */
-async function boxOf(target: Locator) {
-  const box = await target.boundingBox()
-  if (!box) throw new Error('Nothing is drawn there.')
-  return box
-}
 
 test.describe('Code graph (Components/Data display/Code graph)', () => {
   test('one tab stop; arrow keys, Home and End move between nodes', async ({ page }) => {

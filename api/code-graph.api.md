@@ -19,6 +19,7 @@ CodeGraph.defaultFocus?: string | null | undefined
 CodeGraph.onFocusChange?: ((key: string | null) => void) | undefined
 CodeGraph.path?: readonly [string, string] | null | undefined
 CodeGraph.highlighted?: readonly string[] | null | undefined
+CodeGraph.frame?: CodeGraphFrame | null | undefined
 CodeGraph.filters?: CodeGraphFilters | undefined
 CodeGraph.defaultFilters?: CodeGraphFilters | undefined
 CodeGraph.onFiltersChange?: ((filters: CodeGraphFilters) => void) | undefined
@@ -41,6 +42,9 @@ CodeGraphEdge.kind: string
 CodeGraphEdge.count?: number | undefined
 type CodeGraphFilters = {}
 CodeGraphFilters.hiddenKinds?: readonly string[] | undefined
+type CodeGraphFrame = {}
+CodeGraphFrame.keys: readonly string[]
+CodeGraphFrame.id?: string | number | undefined
 type CodeGraphKind = {}
 CodeGraphKind.label?: string | undefined
 CodeGraphKind.icon?: LucideIcon | undefined
@@ -72,6 +76,7 @@ CodeGraphProps.defaultFocus?: string | null | undefined
 CodeGraphProps.onFocusChange?: ((key: string | null) => void) | undefined
 CodeGraphProps.path?: readonly [string, string] | null | undefined
 CodeGraphProps.highlighted?: readonly string[] | null | undefined
+CodeGraphProps.frame?: CodeGraphFrame | null | undefined
 CodeGraphProps.filters?: CodeGraphFilters | undefined
 CodeGraphProps.defaultFilters?: CodeGraphFilters | undefined
 CodeGraphProps.onFiltersChange?: ((filters: CodeGraphFilters) => void) | undefined
@@ -141,6 +146,8 @@ CodeGraphCanvas.path: ReadonlySet<string>
 CodeGraphCanvas.dim: (key: string) => boolean
 CodeGraphCanvas.selected: string | null
 CodeGraphCanvas.fitTo: readonly string[] | null
+CodeGraphCanvas.frame: CodeGraphFrame | null
+CodeGraphCanvas.settled: boolean
 CodeGraphCanvas.focusRequest: {}
 CodeGraphCanvas.focusRequest.key: string
 CodeGraphCanvas.focusRequest.id: number
@@ -150,6 +157,7 @@ CodeGraphCanvas.label: string
 CodeGraphCanvas.actions: Omit<CodeGraphActions, 'onFocus' | 'onKeyDown' | 'register' | 'look' | 'tabStop'>
 CodeGraphCanvas.onEscape: () => void
 CodeGraphCanvas.onExpand: (key: string, open: boolean) => void
+const MANY_NODES: 400
 type NodeLook = CodeGraphNodeLook
 ```
 
@@ -409,6 +417,7 @@ VisibleNode.hidden: number
 ## src/components/ui/code-graph-layout.ts
 
 ```ts
+function bounds(list: readonly Box[]) => Box
 type Box = {}
 Box.x: number
 Box.y: number
@@ -451,4 +460,16 @@ type LayoutEngine = {}
 LayoutEngine.layout: (graph: LayoutGraph, previous: CodeGraphPositions | undefined) => Promise<Map<string, Box>>
 LayoutEngine.dispose: () => void
 function useCodeGraphLayout<G extends LayoutGraph>(graph: G, previous: CodeGraphPositions | undefined, onLayout: ((positions: CodeGraphPositions) => void) | undefined) => { layout: { status: 'ready'; graph: G; boxes: ReadonlyMap<string, Box>; } | null; busy: boolean; }
+```
+
+## src/components/ui/code-graph-frame.ts
+
+```ts
+type CodeGraphFrame = {}
+CodeGraphFrame.keys: readonly string[]
+CodeGraphFrame.id?: string | number | undefined
+const FRAME_PADDING: 0.25
+function framedKeys(frame: CodeGraphFrame | null, graph: VisibleGraph, boxes: ReadonlyMap<string, Box>) => string[]
+function useFrame({ frame, settled, large, graph, boxes, onFramed, }: { frame: CodeGraphFrame | null; settled: boolean; large: boolean; graph: VisibleGraph; boxes: ReadonlyMap<string, Box>; onFramed: (keys: readonly string[]) => void; }) => void
+function useFrameRequest(frame: CodeGraphFrame | null | undefined) => CodeGraphFrame | null
 ```

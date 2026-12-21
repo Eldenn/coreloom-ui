@@ -2466,6 +2466,10 @@
           "type": "registry:ui"
         },
         {
+          "path": "src/components/ui/code-graph-frame.ts",
+          "type": "registry:ui"
+        },
+        {
           "path": "src/components/ui/code-graph-layout.worker.ts",
           "type": "registry:ui"
         }
