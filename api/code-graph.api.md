@@ -465,6 +465,14 @@ LayoutEngine.dispose: () => void
 function useCodeGraphLayout<G extends LayoutGraph>(graph: G, previous: CodeGraphPositions | undefined, onLayout: ((positions: CodeGraphPositions) => void) | undefined) => { layout: { status: 'ready'; graph: G; boxes: ReadonlyMap<string, Box>; } | null; busy: boolean; }
 ```
 
+## src/components/ui/code-graph-focus.ts
+
+```ts
+function graphKeyHandlers({ graph, boxes, order, tabStop, focusNode, onOpen, onEscape, onExpand, }: { graph: VisibleGraph; boxes: ReadonlyMap<string, Box>; order: readonly string[]; tabStop: string | undefined; focusNode: (key: string) => void; onOpen: (key: string) => void; onEscape: () => void; onExpand: (key: string, open: boolean) => void; }) => { onKeyDown: (event: React.KeyboardEvent, key: string) => void; onCanvasKeyDown: (event: React.KeyboardEvent) => void; }
+function useNodeFocus({ canvas, boxes, tabStop, onLost, }: { canvas: React.RefObject<HTMLDivElement | null>; boxes: ReadonlyMap<string, Box>; tabStop: string | undefined; onLost: () => void; }) => { focusNode: (key: string) => void; focusInPlace: (key: string) => void; register: (key: string, element: HTMLButtonElement | null) => void; stopDrawn: boolean; onCanvasFocus: (event: React.FocusEvent) => void; onCanvasBlur: (event: React.FocusEvent) => void; }
+function useTabStop({ canvas, boxes, order, preferred, }: { canvas: React.RefObject<HTMLDivElement | null>; boxes: ReadonlyMap<string, Box>; order: readonly string[]; preferred: string | undefined; }) => { tabStop: string | undefined; onNodeFocus: (key: string) => void; onNodeLost: () => void; onFramed: (keys: readonly string[]) => void; }
+```
+
 ## src/components/ui/code-graph-frame.ts
 
 ```ts
