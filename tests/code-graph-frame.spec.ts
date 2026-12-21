@@ -219,7 +219,20 @@ test.describe('Code graph frame', () => {
     // From the other end of the graph, where the group isn't drawn.
     await setProps(page, 'five-hundred-nodes', { frame: { keys: ['app:0/mod:0'] } })
     await expect(node(page, 'Module 4.6')).toHaveCount(0)
+    await page.evaluate(() => {
+      const w = window as unknown as { __mostDrawn: number }
+      w.__mostDrawn = 0
+      new MutationObserver(() => {
+        const drawn = document.querySelectorAll('[data-code-graph-node]').length
+        w.__mostDrawn = Math.max(w.__mostDrawn, drawn)
+      }).observe(document.body, { subtree: true, childList: true })
+    })
     await panel('Expand Module 4.6').click()
     await expect.poll(() => inView(page, FAR.labels)).toBe(true)
+    // The new layout draws the nodes in view, not the whole graph once more to measure it.
+    const most = await page.evaluate(
+      () => (window as unknown as { __mostDrawn: number }).__mostDrawn,
+    )
+    expect(most).toBeLessThan(250)
   })
 })

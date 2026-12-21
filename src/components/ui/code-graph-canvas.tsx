@@ -11,6 +11,7 @@ import {
   MarkerType,
   MiniMap,
   type MiniMapNodeProps,
+  Position,
   ReactFlow,
   useReactFlow,
 } from '@xyflow/react'
@@ -124,10 +125,32 @@ function GraphMinimap({ graph, large }: { graph: VisibleGraph; large: boolean })
 const MANY_NODES = 400
 const LARGE_FIT_ZOOM = 0.75
 
+/** A node's handles are this wide and high (px), centred on its left and right edges. */
+const HANDLE_SIZE = 4
+
+/**
+ * The size and handles of a node as React Flow would measure them. Given both, it draws only the
+ * nodes in view of a large graph; without them it first draws every node to measure it.
+ */
+function measuresOf(box: Box, group: boolean): Pick<CodeGraphFlowNode, 'measured' | 'handles'> {
+  // An open group has a border, inside which its handles are placed.
+  const border = group ? 1 : 0
+  const handle = { y: box.height / 2 - HANDLE_SIZE / 2, width: HANDLE_SIZE, height: HANDLE_SIZE }
+  const left = border - HANDLE_SIZE / 2
+  return {
+    measured: { width: box.width, height: box.height },
+    handles: [
+      { ...handle, type: 'target', position: Position.Left, x: left },
+      { ...handle, type: 'source', position: Position.Right, x: box.width - HANDLE_SIZE - left },
+    ],
+  }
+}
+
 function flowNodes(
   graph: VisibleGraph,
   boxes: ReadonlyMap<string, Box>,
   mapTone: (key: string) => CodeGraphTone,
+  measured: boolean,
 ): CodeGraphFlowNode[] {
   const out: CodeGraphFlowNode[] = []
   for (const visible of graph.nodes) {
@@ -141,6 +164,7 @@ function flowNodes(
       ...(visible.parent !== undefined && parent ? { parentId: visible.parent } : {}),
       width: box.width,
       height: box.height,
+      ...(measured ? measuresOf(box, visible.expanded) : {}),
       style: { width: box.width, height: box.height },
       data: { visible, mapTone: mapTone(visible.key) },
       draggable: false,
@@ -519,7 +543,14 @@ function CodeGraphCanvas({
     useNodeFocus({ canvas, boxes, tabStop, onLost: onNodeLost })
   const large = graph.nodes.length > MANY_NODES
 
-  const nodes = React.useMemo(() => flowNodes(graph, boxes, mapTone), [graph, boxes, mapTone])
+  // React Flow fits its first view once it has measured the first graph; it needs no measure of a
+  // later one (a group opened), which on a large graph would draw every node again.
+  const [firstGraph] = React.useState(graph)
+  const measured = large && graph !== firstGraph
+  const nodes = React.useMemo(
+    () => flowNodes(graph, boxes, mapTone, measured),
+    [graph, boxes, mapTone, measured],
+  )
   const edges = React.useMemo(
     () => flowEdges(graph, { dim, path, selected }),
     [graph, dim, path, selected],
