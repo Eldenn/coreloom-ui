@@ -4,7 +4,7 @@
 // Storybook, in the dark theme.
 import { expect, test } from '@playwright/test'
 
-import { boxOf, graph, ID, node, open, viewOf } from './code-graph'
+import { boxOf, graph, node, open, openLarge, viewOf } from './code-graph'
 
 /**
  * The longest task (ms) the main thread may run while ELK lays out the 2,000-node story in its
@@ -18,15 +18,6 @@ const LAYOUT_LONG_TASK_BUDGET_MS = 100
  * behave as on a slower CI runner.
  */
 const CPU_THROTTLE = Number(process.env.CODE_GRAPH_CPU_THROTTLE ?? 1)
-
-/**
- * How long (ms) the 2,000-node story may stay busy once it is on screen. Measured on the built
- * Storybook in Chromium, from the page's network going idle to the graph dropping aria-busy: about
- * 1.2 s unthrottled, 4.1 to 6.9 s with the CPU slowed fourfold (which is how CI runners behave) and
- * 7.2 to 8.1 s slowed sixfold. The shared suites allow 5 s, which is why this story is a load demo
- * checked only here; 30 s leaves more than three times the slowest of those runs.
- */
-const LARGE_GRAPH_SETTLE_MS = 30_000
 
 test.describe('Code graph (Components/Data display/Code graph)', () => {
   test('one tab stop; arrow keys, Home and End move between nodes', async ({ page }) => {
@@ -194,7 +185,7 @@ test.describe('Code graph (Components/Data display/Code graph)', () => {
   })
 
   test('a large graph keeps the focus when the view leaves the focused node', async ({ page }) => {
-    await open(page, 'five-hundred-nodes')
+    await openLarge(page, 'five-hundred-nodes')
     const canvas = graph(page)
     const area = await boxOf(canvas)
     await node(page, 'service-1').focus()
@@ -329,7 +320,6 @@ test.describe('Code graph (Components/Data display/Code graph)', () => {
     browserName,
   }) => {
     test.skip(browserName !== 'chromium', 'Long tasks are reported by Chromium only.')
-    test.slow()
     if (CPU_THROTTLE > 1) {
       const cdp = await page.context().newCDPSession(page)
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_THROTTLE })
@@ -364,14 +354,8 @@ test.describe('Code graph (Components/Data display/Code graph)', () => {
           w.__busy.off = performance.now()
       }).observe(document, { subtree: true, childList: true, attributes: true })
     })
-    // The a11y addon's own axe run is switched off here: it is a long task of its own, not ours.
-    await page.goto(
-      `/iframe.html?id=${ID}two-thousand-nodes&viewMode=story&globals=theme:dark;a11y.manual:!true`,
-    )
-    await expect(page.locator('[data-slot=code-graph]')).toBeVisible()
-    await expect(page.locator('[data-slot=code-graph][aria-busy=true]')).toHaveCount(0, {
-      timeout: LARGE_GRAPH_SETTLE_MS,
-    })
+    // The a11y addon's own axe run is a long task of its own, not ours: openLarge switches it off.
+    await openLarge(page, 'two-thousand-nodes')
     const { tasks, busy } = await page.evaluate(() => {
       const w = window as unknown as {
         __tasks: { start: number; end: number }[]

@@ -5,7 +5,7 @@ import { expect, type Page, test } from '@playwright/test'
 
 import type { CodeGraphProps } from '@/components/ui/code-graph'
 
-import { boxOf, graph, ID, node, open, viewOf } from './code-graph'
+import { boxOf, graph, ID, laidOut, node, open, openLarge, viewOf } from './code-graph'
 
 /** Changes a story's args, as its Controls panel does: the graph gets new props in place. */
 async function setProps(page: Page, story: string, props: Partial<CodeGraphProps>) {
@@ -183,7 +183,7 @@ test.describe('Code graph frame', () => {
     })
     const layouts = () =>
       page.evaluate(() => (window as unknown as { __layouts: number }).__layouts)
-    await open(page, 'five-hundred-nodes')
+    await openLarge(page, 'five-hundred-nodes')
     await markCanvas(page)
     const before = await layouts()
     expect(before).toBeGreaterThan(0)
@@ -200,7 +200,7 @@ test.describe('Code graph frame', () => {
   })
 
   test('the Tab key comes into a large graph at the framed nodes', async ({ page }) => {
-    await open(page, 'five-hundred-nodes')
+    await openLarge(page, 'five-hundred-nodes')
     await setProps(page, 'five-hundred-nodes', { frame: { keys: FAR.keys } })
     await expect.poll(() => inView(page, FAR.labels)).toBe(true)
     await expect(graph(page).locator('button[tabindex="0"]')).toHaveCount(1)
@@ -210,11 +210,12 @@ test.describe('Code graph frame', () => {
   })
 
   test('a large graph brings a group opened from the panel into view', async ({ page }) => {
-    await open(page, 'five-hundred-nodes')
+    await openLarge(page, 'five-hundred-nodes')
     await setProps(page, 'five-hundred-nodes', { frame: { keys: ['app:3/mod:5'] } })
     await node(page, 'Module 4.6').click()
     const panel = (name: string) => page.locator('button[aria-expanded]', { hasText: name })
     await panel('Collapse Module 4.6').click()
+    await laidOut(page)
     await expect(node(page, FAR.labels[0])).toHaveCount(0)
     // From the other end of the graph, where the group isn't drawn.
     await setProps(page, 'five-hundred-nodes', { frame: { keys: ['app:0/mod:0'] } })
@@ -228,6 +229,7 @@ test.describe('Code graph frame', () => {
       }).observe(document.body, { subtree: true, childList: true })
     })
     await panel('Expand Module 4.6').click()
+    await laidOut(page)
     await expect.poll(() => inView(page, FAR.labels)).toBe(true)
     // The new layout draws the nodes in view, not the whole graph once more to measure it.
     const most = await page.evaluate(
@@ -269,11 +271,12 @@ test.describe('Code graph frame', () => {
     test(`a frame ${String(delay)} ms after a group is opened on a large graph wins`, async ({
       page,
     }) => {
-      await open(page, 'five-hundred-nodes')
+      await openLarge(page, 'five-hundred-nodes')
       await setProps(page, 'five-hundred-nodes', { frame: { keys: ['app:3/mod:5'] } })
       await node(page, 'Module 4.6').click()
       const panel = (name: string) => page.locator('button[aria-expanded]', { hasText: name })
       await panel('Collapse Module 4.6').click()
+      await laidOut(page)
       await expect(node(page, FAR.labels[0])).toHaveCount(0)
       await settledView(page)
       await panel('Expand Module 4.6').evaluate(
@@ -289,8 +292,8 @@ test.describe('Code graph frame', () => {
         [`${ID}five-hundred-nodes`, { keys: ['app:0/mod:0/route:0'], id: 2 }, delay] as const,
       )
       await expect(panel('Collapse Module 4.6')).toBeVisible()
+      await laidOut(page)
       await expect.poll(() => inView(page, ['route 1.1.1'])).toBe(true)
-      await expect(page.locator('[data-slot=code-graph]')).not.toHaveAttribute('aria-busy', 'true')
       await settledView(page)
       expect(await inView(page, ['route 1.1.1'])).toBe(true)
     })
@@ -298,14 +301,15 @@ test.describe('Code graph frame', () => {
   test('a group opened from the keyboard, then a frame: the frame keeps the view', async ({
     page,
   }) => {
-    await open(page, 'five-hundred-nodes')
+    await openLarge(page, 'five-hundred-nodes')
     await setProps(page, 'five-hundred-nodes', { frame: { keys: ['app:3/mod:5'] } })
     await node(page, 'Module 4.6').focus()
     await page.keyboard.press('-')
+    await laidOut(page)
     await expect(node(page, FAR.labels[0])).toHaveCount(0)
     await page.keyboard.press('+')
     await setProps(page, 'five-hundred-nodes', { frame: { keys: ['app:0/mod:0/route:0'], id: 2 } })
-    await expect(page.locator('[data-slot=code-graph]')).not.toHaveAttribute('aria-busy', 'true')
+    await laidOut(page)
     await expect.poll(() => inView(page, ['route 1.1.1'])).toBe(true)
     await settledView(page)
     expect(await inView(page, ['route 1.1.1'])).toBe(true)
@@ -349,7 +353,7 @@ test.describe('Code graph frame', () => {
   test('coming back to the window leaves the view of a large graph where it was', async ({
     page,
   }) => {
-    await open(page, 'five-hundred-nodes')
+    await openLarge(page, 'five-hundred-nodes')
     await node(page, 'service-1').focus()
     await page.keyboard.press('Shift')
     const canvas = graph(page)
