@@ -74,7 +74,7 @@ function Demo({
   height?: string
   onAnnotationSelect?: (element: string, viewId: string) => void
   contextActions?: DiagramWorkspaceProps['contextActions']
-  /** The shared model's props of the workspace (palette, reserved keys, callbacks). */
+  /** The shared model's props of the workspace (palette, reserved keys, templates, callbacks). */
   model?: DiagramWorkspaceModel
   /** A view's linked elements, worked out from its text as an app would. */
   linkedOf?: (view: DiagramWorkspaceItem) => string[]
@@ -95,7 +95,7 @@ function Demo({
     }, 800)
   }
   const add = (kind: UmlDiagramKind) => {
-    const text = DIAGRAM_TEMPLATES.find((t) => t.kind === kind)?.text ?? ''
+    const text = (model?.templates ?? DIAGRAM_TEMPLATES).find((t) => t.kind === kind)?.text ?? ''
     const id = `${kind}-${String(diagrams.length + 1)}`
     const format = text.startsWith('@startuml') ? 'plantuml' : 'mermaid'
     setDiagrams([...diagrams, { id, title: kinds[kind], value: text, format }])
@@ -363,6 +363,17 @@ const MODEL_VIEWS: DiagramWorkspaceItem[] = [
   { id: 'context', title: 'Context', value: BANKING_CONTEXT, format: 'mermaid' },
 ]
 
+// "New diagram" (and "Add a diagram") starts the views that draw the model empty: the examples'
+// boxes would otherwise join it.
+const EMPTY_VIEWS: Partial<Record<UmlDiagramKind, string>> = {
+  c4: 'C4Context',
+  sequence: 'sequenceDiagram',
+}
+const MODEL_TEMPLATES = DIAGRAM_TEMPLATES.map((template) => ({
+  ...template,
+  text: EMPTY_VIEWS[template.kind] ?? template.text,
+}))
+
 /** What an app passes as `linked` for a view: its ids that are keys of the model. */
 function linkedOfView(view: DiagramWorkspaceItem): string[] {
   const diagram = parseDiagram(view.value, view.format).diagram
@@ -371,9 +382,10 @@ function linkedOfView(view: DiagramWorkspaceItem): string[] {
 
 /**
  * The shared model through the workspace: each view's `linked` elements (and its `breadcrumb`)
- * on the item, and on the workspace the palette's `modelElements`, the `reservedIds` and the
- * callbacks (`onSheetOpen`, `onRemoveFromView`, `onElementOpen`, `onModelElementAdd`), each told
- * which view it comes from. What the open view's editor hands back is shown under it.
+ * on the item, and on the workspace the palette's `modelElements`, the `reservedIds`, the
+ * `templates` that start C4 and sequence views empty, and the callbacks (`onSheetOpen`,
+ * `onRemoveFromView`, `onElementOpen`, `onModelElementAdd`), each told which view it comes from.
+ * What the open view's editor hands back is shown under it.
  */
 function SharedModelDemo() {
   const [said, setSaid] = React.useState(
@@ -387,6 +399,7 @@ function SharedModelDemo() {
         model={{
           modelElements: bankingModel,
           reservedIds: bankingModel.map((e) => e.id),
+          templates: MODEL_TEMPLATES,
           onSheetOpen: (id, viewId) => {
             setSaid(`Open the sheet of ${id} (from ${viewId})`)
           },

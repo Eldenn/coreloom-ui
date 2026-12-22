@@ -39,6 +39,7 @@ DiagramWorkspace.onElementOpen?: ((id: string, viewId: string) => void) | undefi
 DiagramWorkspace.modelElements?: readonly import("@/components/diagram-editor").DiagramModelElement[] | undefined
 DiagramWorkspace.onModelElementAdd?: ((added: import("@/components/diagram-editor").DiagramModelAddition, viewId: string) => void) | undefined
 DiagramWorkspace.reservedIds?: readonly string[] | undefined
+DiagramWorkspace.templates?: readonly { kind: UmlDiagramKind; label?: string; text: string; }[] | undefined
 type DiagramWorkspaceImport = {}
 DiagramWorkspaceImport.title: string
 DiagramWorkspaceImport.value: string
@@ -59,6 +60,7 @@ DiagramWorkspaceModel.onElementOpen?: ((id: string, viewId: string) => void) | u
 DiagramWorkspaceModel.modelElements?: readonly DiagramModelElement[] | undefined
 DiagramWorkspaceModel.onModelElementAdd?: ((added: DiagramModelAddition, viewId: string) => void) | undefined
 DiagramWorkspaceModel.reservedIds?: readonly string[] | undefined
+DiagramWorkspaceModel.templates?: readonly { kind: import("../lib/uml").UmlDiagramKind; label?: string; text: string; }[] | undefined
 type DiagramWorkspaceProps = {}
 DiagramWorkspaceProps.title: string
 DiagramWorkspaceProps.onTitleChange: (title: string) => void
@@ -86,6 +88,7 @@ DiagramWorkspaceProps.onElementOpen?: ((id: string, viewId: string) => void) | u
 DiagramWorkspaceProps.modelElements?: readonly import("@/components/diagram-editor").DiagramModelElement[] | undefined
 DiagramWorkspaceProps.onModelElementAdd?: ((added: import("@/components/diagram-editor").DiagramModelAddition, viewId: string) => void) | undefined
 DiagramWorkspaceProps.reservedIds?: readonly string[] | undefined
+DiagramWorkspaceProps.templates?: readonly { kind: UmlDiagramKind; label?: string; text: string; }[] | undefined
 type DiagramWorkspaceViewModel = {}
 DiagramWorkspaceViewModel.linked?: readonly string[] | undefined
 DiagramWorkspaceViewModel.breadcrumb?: React.ReactNode
@@ -110,6 +113,7 @@ DiagramWorkspaceModel.onElementOpen?: ((id: string, viewId: string) => void) | u
 DiagramWorkspaceModel.modelElements?: readonly DiagramModelElement[] | undefined
 DiagramWorkspaceModel.onModelElementAdd?: ((added: DiagramModelAddition, viewId: string) => void) | undefined
 DiagramWorkspaceModel.reservedIds?: readonly string[] | undefined
+DiagramWorkspaceModel.templates?: readonly { kind: import("../lib/uml").UmlDiagramKind; label?: string; text: string; }[] | undefined
 type DiagramWorkspaceViewModel = {}
 DiagramWorkspaceViewModel.linked?: readonly string[] | undefined
 DiagramWorkspaceViewModel.breadcrumb?: React.ReactNode

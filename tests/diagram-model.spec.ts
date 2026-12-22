@@ -306,6 +306,14 @@ test.describe('Shared model through the workspace (Blocks/Diagrams/Diagram works
     )
   })
 
+  test('New diagram offers the app’s templates: a C4 view starts empty', async ({ page }) => {
+    await open(page, WORKSPACE)
+    await expect(box(page, /^Container: API/)).toBeVisible()
+    await page.getByRole('button', { name: 'New diagram' }).click()
+    await menu(page).getByRole('menuitem', { name: 'C4 diagram' }).click()
+    await expect(page.getByRole('textbox', { name: 'Source' })).toHaveText('C4Context')
+  })
+
   test('another view gets its own marks and no breadcrumb; a double click opens a system', async ({
     page,
   }) => {
