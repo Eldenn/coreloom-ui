@@ -12,4 +12,4 @@
 
 ### Fixed
 
-- **CodeGraph**: coming back from the list view no longer moves the keyboard focus to the last node picked in the search.
+- **CodeGraph**: a node picked in the search of the graph view takes the keyboard focus once, and no longer again each time the graph comes back from the list view. A pick made in the list view still takes it when the graph comes back.

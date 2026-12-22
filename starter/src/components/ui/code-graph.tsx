@@ -74,7 +74,7 @@ interface CodeGraphProps {
   path?: readonly [string, string] | null
   /**
    * Nodes that stand out, by key, with the links that join them: `path`'s for two nodes, a tree of
-   * short chains for more. The rest fades. Keys that aren't in the graph are ignored.
+   * short chains for more. The other nodes fade. Keys that aren't in the graph are ignored.
    */
   highlighted?: readonly string[] | null
   /**
