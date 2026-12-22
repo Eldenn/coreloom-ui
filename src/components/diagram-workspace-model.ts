@@ -59,7 +59,7 @@ function forViewModel(
   const viewId = view.id
   return {
     ...(view.linked ? { linked: view.linked } : {}),
-    ...(view.breadcrumb !== undefined ? { breadcrumb: view.breadcrumb } : {}),
+    ...(view.breadcrumb != null ? { breadcrumb: view.breadcrumb } : {}),
     ...(model.modelElements ? { modelElements: model.modelElements } : {}),
     ...(model.reservedIds ? { reservedIds: model.reservedIds } : {}),
     ...(onSheetOpen ? { onSheetOpen: (id: string) => onSheetOpen(id, viewId) } : {}),

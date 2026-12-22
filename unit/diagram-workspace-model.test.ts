@@ -23,6 +23,10 @@ describe('forViewModel', () => {
     })
   })
 
+  it('leaves out a breadcrumb the app has none for (null)', () => {
+    expect(forViewModel({}, { id: 'containers', breadcrumb: null })).toEqual({})
+  })
+
   it('tells each callback which view it comes from', () => {
     const calls: string[] = []
     const added: DiagramModelAddition = { element: 'db', relations: [] }

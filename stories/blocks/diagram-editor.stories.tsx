@@ -9,7 +9,6 @@ import { SequenceOutline } from '@/components/diagram-sequence'
 import {
   Breadcrumb,
   BreadcrumbItem,
-  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
@@ -327,9 +326,9 @@ function SharedModelEditor(props: Partial<React.ComponentProps<typeof DiagramEdi
         breadcrumb={
           <Breadcrumb>
             <BreadcrumbList>
-              <BreadcrumbItem>
-                <BreadcrumbLink href="#context">System context</BreadcrumbLink>
-              </BreadcrumbItem>
+              {/* The app wires its own navigation on the parent crumb (a BreadcrumbLink to that
+                  view). */}
+              <BreadcrumbItem>System context</BreadcrumbItem>
               <BreadcrumbSeparator />
               <BreadcrumbItem>
                 <BreadcrumbPage>Internet banking: containers</BreadcrumbPage>
@@ -364,11 +363,6 @@ export const SharedModel: Story = {
 export const SharedModelFrench: Story = {
   render: () => <SharedModelEditor />,
   globals: { locale: 'fr' },
-}
-
-export const SharedModelPhone: Story = {
-  render: () => <SharedModelEditor />,
-  parameters: { viewport: { defaultViewport: 'mobile1' } },
 }
 
 /** The palette when the app's model has no elements yet. */
