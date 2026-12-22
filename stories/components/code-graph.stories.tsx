@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import * as React from 'react'
 
+import { Button } from '@/components/ui/button'
 import { CodeGraph, type CodeGraphPositions } from '@/components/ui/code-graph'
 
 import { largeCodeGraph, shopEdges, shopKinds, shopNodes, shopStatuses } from './code-graph-data'
@@ -29,7 +30,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'An architecture graph made from code, at three levels: apps, stores and outside services; the modules of an app and their links; what a module holds. The consumer provides `nodes` (`key`, `label`, `kind`, `parent` to nest, `status`, `badge`, `description`) and `edges` (`from`, `to`, `kind`, `count`), and optionally `kinds`, `statuses` (the status layer), `previousPositions` from an earlier `onLayout`, `selected`, `focus`, `path`, `filters` and `expanded`. It answers with `onSelect`, `onOpen` (show the code in a side panel), `onLayout`, `onFocusChange`, `onFiltersChange` and `onExpandedChange`. Laid out by ELK in a Web Worker.',
+          'An architecture graph made from code, at three levels: apps, stores and outside services; the modules of an app and their links; what a module holds. The consumer provides `nodes` (`key`, `label`, `kind`, `parent` to nest, `status`, `badge`, `description`) and `edges` (`from`, `to`, `kind`, `count`), and optionally `kinds`, `statuses` (the status layer), `previousPositions` from an earlier `onLayout`, `selected`, `focus`, `path`, `highlighted`, `frame`, `filters` and `expanded`. It answers with `onSelect`, `onOpen` (show the code in a side panel), `onLayout`, `onFocusChange`, `onFiltersChange` and `onExpandedChange`. Laid out by ELK in a Web Worker.',
       },
     },
   },
@@ -81,6 +82,93 @@ export const Path: Story = {
   args: {
     defaultExpanded: ['app:api', 'mod:billing'],
     path: ['app:web', 'ext:stripe'],
+  },
+}
+
+/**
+ * Nodes that stand out, whatever is open: a pin on each, the links that join them, a sentence that
+ * says so. The order and its table are in a closed module, which stands for both.
+ */
+export const Highlighted: Story = {
+  args: {
+    defaultExpanded: ['app:api', 'mod:billing'],
+    highlighted: ['route:billing.pay', 'ext:stripe', 'entity:order', 'table:orders'],
+  },
+}
+
+/**
+ * Three nodes that no link joins directly: the sentence names the nodes in between, which say so
+ * too in their accessible names and in the list view. One is in a closed module.
+ */
+export const HighlightedThrough: Story = {
+  args: {
+    defaultExpanded: ['app:api', 'mod:billing'],
+    highlighted: ['app:web', 'store:redis', 'ext:stripe'],
+  },
+}
+
+/** The nodes of `Highlighted` in the list view, which says "highlighted" on each. */
+export const HighlightedList: Story = {
+  args: { ...Highlighted.args, defaultView: 'list' },
+}
+
+/** Highlighted nodes in French, two of them: the path between the two is written out. */
+export const HighlightedFrench: Story = {
+  globals: { locale: 'fr' },
+  args: { defaultExpanded: ['app:api', 'mod:billing'], highlighted: ['app:web', 'ext:stripe'] },
+}
+
+/** What the app shows on the graph: a business rule and the code that carries it. */
+const RULES = [
+  {
+    id: 'paid-once',
+    label: 'An order is paid once',
+    keys: ['route:billing.pay', 'table:invoices', 'ext:stripe'],
+    groups: ['app:api', 'mod:billing'],
+  },
+  {
+    id: 'cancel-open',
+    label: 'Only an open order can be cancelled',
+    keys: ['route:orders.cancel', 'entity:order', 'table:orders'],
+    groups: ['app:api', 'mod:orders'],
+  },
+]
+
+/**
+ * The app shows a rule on the graph: it opens the groups around its nodes, highlights them and
+ * brings them into view. The same button again brings the view back after the person has moved it.
+ */
+export const Framed: Story = {
+  render: function Framed(args) {
+    const [expanded, setExpanded] = React.useState<readonly string[]>(RULES[0].groups)
+    const [shown, setShown] = React.useState({ rule: RULES[0], id: 0 })
+    return (
+      <div className="flex flex-col gap-3">
+        <div role="group" aria-label="Rules" className="flex flex-wrap gap-2">
+          {RULES.map((rule) => (
+            <Button
+              key={rule.id}
+              variant={rule === shown.rule ? 'secondary' : 'outline'}
+              size="sm"
+              aria-pressed={rule === shown.rule}
+              onClick={() => {
+                setExpanded((open) => [...new Set([...open, ...rule.groups])])
+                setShown((last) => ({ rule, id: last.id + 1 }))
+              }}
+            >
+              {rule.label}
+            </Button>
+          ))}
+        </div>
+        <CodeGraph
+          {...args}
+          expanded={expanded}
+          onExpandedChange={setExpanded}
+          highlighted={shown.rule.keys}
+          frame={{ keys: shown.rule.keys, id: shown.id }}
+        />
+      </div>
+    )
   },
 }
 

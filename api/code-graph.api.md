@@ -18,6 +18,8 @@ CodeGraph.focus?: string | null | undefined
 CodeGraph.defaultFocus?: string | null | undefined
 CodeGraph.onFocusChange?: ((key: string | null) => void) | undefined
 CodeGraph.path?: readonly [string, string] | null | undefined
+CodeGraph.highlighted?: readonly string[] | null | undefined
+CodeGraph.frame?: CodeGraphFrame | null | undefined
 CodeGraph.filters?: CodeGraphFilters | undefined
 CodeGraph.defaultFilters?: CodeGraphFilters | undefined
 CodeGraph.onFiltersChange?: ((filters: CodeGraphFilters) => void) | undefined
@@ -40,6 +42,9 @@ CodeGraphEdge.kind: string
 CodeGraphEdge.count?: number | undefined
 type CodeGraphFilters = {}
 CodeGraphFilters.hiddenKinds?: readonly string[] | undefined
+type CodeGraphFrame = {}
+CodeGraphFrame.keys: readonly string[]
+CodeGraphFrame.id?: string | number | undefined
 type CodeGraphKind = {}
 CodeGraphKind.label?: string | undefined
 CodeGraphKind.icon?: LucideIcon | undefined
@@ -70,6 +75,8 @@ CodeGraphProps.focus?: string | null | undefined
 CodeGraphProps.defaultFocus?: string | null | undefined
 CodeGraphProps.onFocusChange?: ((key: string | null) => void) | undefined
 CodeGraphProps.path?: readonly [string, string] | null | undefined
+CodeGraphProps.highlighted?: readonly string[] | null | undefined
+CodeGraphProps.frame?: CodeGraphFrame | null | undefined
 CodeGraphProps.filters?: CodeGraphFilters | undefined
 CodeGraphProps.defaultFilters?: CodeGraphFilters | undefined
 CodeGraphProps.onFiltersChange?: ((filters: CodeGraphFilters) => void) | undefined
@@ -136,18 +143,18 @@ CodeGraphCanvas.mapTone: (key: string) => CodeGraphTone
 CodeGraphCanvas.order: readonly string[]
 CodeGraphCanvas.preferred: string | undefined
 CodeGraphCanvas.path: ReadonlySet<string>
+CodeGraphCanvas.fadeOtherLinks: boolean
 CodeGraphCanvas.dim: (key: string) => boolean
 CodeGraphCanvas.selected: string | null
-CodeGraphCanvas.fitTo: readonly string[] | null
-CodeGraphCanvas.focusRequest: {}
-CodeGraphCanvas.focusRequest.key: string
-CodeGraphCanvas.focusRequest.id: number
+CodeGraphCanvas.requests: ViewRequests
+CodeGraphCanvas.settled: boolean
 CodeGraphCanvas.height: string | number
 CodeGraphCanvas.minimap: boolean
 CodeGraphCanvas.label: string
-CodeGraphCanvas.actions: Omit<CodeGraphActions, 'onFocus' | 'onKeyDown' | 'register' | 'look'>
+CodeGraphCanvas.actions: Omit<CodeGraphActions, 'onFocus' | 'onKeyDown' | 'register' | 'look' | 'tabStop'>
 CodeGraphCanvas.onEscape: () => void
 CodeGraphCanvas.onExpand: (key: string, open: boolean) => void
+const MANY_NODES: 400
 type NodeLook = CodeGraphNodeLook
 ```
 
@@ -199,15 +206,20 @@ function useFullscreen(target: React.RefObject<HTMLElement | null>) => Fullscree
 type LitPath = {}
 LitPath.edges: ReadonlySet<string>
 LitPath.nodes: ReadonlySet<string>
+LitPath.marks: ReadonlyMap<string, CodeGraphHighlight>
+LitPath.joins: ReadonlyMap<string, CodeGraphHighlight>
 LitPath.text: string
 type ResolvedKind = {}
 ResolvedKind.label: string
 ResolvedKind.icon: import("lucide-react").LucideIcon
 ResolvedKind.shape: NonNullable<'frame' | 'box' | 'pill' | undefined>
 function useDim(neighbours: ReadonlySet<string> | null, lit: LitPath) => (key: string) => boolean
+function useHighlight(highlighted: readonly string[] | null | undefined, edges: readonly CodeGraphEdge[], graph: VisibleGraph, labelOf: (key: string) => string) => LitPath & { keys: ReadonlySet<string>; through: ReadonlySet<string>; }
 function useKindResolver(kinds: CodeGraphKinds | undefined) => (kind: string) => ResolvedKind
+function useLit(path: LitPath, highlight: LitPath) => LitPath
 function useNodeLook({ graph, index, kindOf, statusOf, statuses, tones, selected, dim, lit, }: LookInput) => (key: string) => NodeLook
 function usePath(path: readonly [string, string] | null | undefined, edges: readonly CodeGraphEdge[], graph: VisibleGraph, labelOf: (key: string) => string) => LitPath
+function useSameKeys(keys: readonly string[] | null | undefined) => readonly string[]
 function worstTones(index: GraphIndex, statuses: CodeGraphStatuses | undefined) => Map<string, CodeGraphTone>
 ```
 
@@ -219,7 +231,9 @@ CodeGraphList.index: GraphIndex
 CodeGraphList.edges: readonly CodeGraphEdge[]
 CodeGraphList.hiddenKinds: ReadonlySet<string>
 CodeGraphList.kindOf: (kind: string) => ResolvedKind
-CodeGraphList.statuses: Readonly<Partial<Record<string, import("@/components/ui/code-graph-parts").CodeGraphStatus>>> | undefined
+CodeGraphList.statuses: Readonly<Partial<Record<string, CodeGraphStatus>>> | undefined
+CodeGraphList.highlighted: ReadonlySet<string>
+CodeGraphList.joining: ReadonlySet<string>
 CodeGraphList.selected: string | null
 CodeGraphList.onSelect: (key: string) => void
 CodeGraphList.onOpen: ((key: string) => void) | undefined
@@ -238,12 +252,14 @@ CodeGraphSearch.onPick: (key: string) => void
 ```ts
 type CodeGraphActions = {}
 CodeGraphActions.select: (key: string) => void
+CodeGraphActions.selectOnly: (key: string) => void
 CodeGraphActions.open: (key: string) => void
 CodeGraphActions.toggle: (key: string) => void
 CodeGraphActions.onKeyDown: (event: React.KeyboardEvent, key: string) => void
 CodeGraphActions.onFocus: (key: string) => void
 CodeGraphActions.register: (key: string, element: HTMLButtonElement | null) => void
 CodeGraphActions.look: (key: string) => CodeGraphNodeLook
+CodeGraphActions.tabStop: string | undefined
 function CodeGraphActionsContext
 CodeGraphActionsContext.*: react
 type CodeGraphEdgeData = {}
@@ -254,10 +270,12 @@ CodeGraphEdgeData.onPath: boolean
 CodeGraphEdgeData.highlighted: boolean
 type CodeGraphFlowData = {}
 CodeGraphFlowData.visible: VisibleNode
-CodeGraphFlowData.tabStop: boolean
 CodeGraphFlowData.mapTone: CodeGraphTone
 type CodeGraphFlowEdge = import(".pnpm/@xyflow+system@0.0.83/node_modules/@xyflow/system").EdgeBase<CodeGraphEdgeData, 'merged'> & import("@xyflow/react").EdgeLabelOptions & { style?: React.CSSProperties; className?: string; reconnectable?: boolean | import("@xyflow/react").HandleType; focusable?: boolean; ariaRole?: React.AriaRole; domAttributes?: Omit<React.SVGAttributes<SVGGElement>, 'id' | 'style' | 'className' | 'role' | 'aria-label' | 'dangerouslySetInnerHTML'>; }
 type CodeGraphFlowNode = { id: string; position: import("@xyflow/react").XYPosition; data: CodeGraphFlowData; sourcePosition?: Position; targetPosition?: Position; hidden?: boolean; selected?: boolean; dragging?: boolean; draggable?: boolean; selectable?: boolean; connectable?: boolean; deletable?: boolean; dragHandle?: string; width?: number; height?: number; initialWidth?: number; initialHeight?: number; parentId?: string; zIndex?: number; extent?: 'parent' | import("@xyflow/react").CoordinateExtent | null; expandParent?: boolean; ariaLabel?: string; origin?: import("@xyflow/react").NodeOrigin; handles?: import("@xyflow/react").NodeHandle[]; measured?: { width?: number; height?: number; }; } & { type: 'code' | 'group'; } & { style?: React.CSSProperties; className?: string; resizing?: boolean; focusable?: boolean; ariaRole?: React.AriaRole; domAttributes?: Omit<React.HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role' | 'aria-label' | 'defaultValue' | 'dangerouslySetInnerHTML' | keyof React.DOMAttributes<HTMLDivElement>>; }
+type CodeGraphHighlight = {}
+CodeGraphHighlight.own: boolean
+CodeGraphHighlight.inside: number
 type CodeGraphKind = {}
 CodeGraphKind.label?: string | undefined
 CodeGraphKind.icon?: LucideIcon | undefined
@@ -275,6 +293,7 @@ CodeGraphNodeData.name: string
 CodeGraphNodeData.selected: boolean
 CodeGraphNodeData.dimmed: boolean
 CodeGraphNodeData.onPath: boolean
+CodeGraphNodeData.highlight?: CodeGraphHighlight | undefined
 type CodeGraphNodeLook = {}
 CodeGraphNodeLook.kindLabel: string
 CodeGraphNodeLook.icon: LucideIcon
@@ -285,6 +304,7 @@ CodeGraphNodeLook.name: string
 CodeGraphNodeLook.selected: boolean
 CodeGraphNodeLook.dimmed: boolean
 CodeGraphNodeLook.onPath: boolean
+CodeGraphNodeLook.highlight?: CodeGraphHighlight | undefined
 type CodeGraphStatus = {}
 CodeGraphStatus.label: string
 CodeGraphStatus.tone: CodeGraphTone
@@ -362,10 +382,15 @@ GraphIndex.byKey: ReadonlyMap<string, CodeGraphNode>
 GraphIndex.children: ReadonlyMap<string, readonly string[]>
 GraphIndex.roots: readonly string[]
 function indexGraph(nodes: readonly CodeGraphNode[]) => GraphIndex
+type JoinedKeys = {}
+JoinedKeys.paths: string[][]
+JoinedKeys.sets: number
+function joinKeys(edges: readonly CodeGraphEdge[], keys: readonly string[]) => JoinedKeys
 function mergeEdges(edges: readonly CodeGraphEdge[], shownAs: ReadonlyMap<string, string>, nodes: readonly VisibleNode[]) => VisibleEdge[]
 function neighboursOf(graph: VisibleGraph, key: string) => Set<string>
 function pathAsShown(keys: readonly string[], shownAs: ReadonlyMap<string, string>) => string[]
 function pathEdgeIds(path: readonly string[], graph: VisibleGraph) => Set<string>
+function pathsEdgeIds(paths: readonly (readonly string[])[], graph: VisibleGraph) => Set<string>
 function shortestPath(edges: readonly CodeGraphEdge[], from: string, to: string) => { keys: string[]; directed: boolean; } | null
 type VisibleEdge = {}
 VisibleEdge.id: string
@@ -391,6 +416,7 @@ VisibleNode.hidden: number
 ## src/components/ui/code-graph-layout.ts
 
 ```ts
+function bounds(list: readonly Box[]) => Box
 type Box = {}
 Box.x: number
 Box.y: number
@@ -433,4 +459,34 @@ type LayoutEngine = {}
 LayoutEngine.layout: (graph: LayoutGraph, previous: CodeGraphPositions | undefined) => Promise<Map<string, Box>>
 LayoutEngine.dispose: () => void
 function useCodeGraphLayout<G extends LayoutGraph>(graph: G, previous: CodeGraphPositions | undefined, onLayout: ((positions: CodeGraphPositions) => void) | undefined) => { layout: { status: 'ready'; graph: G; boxes: ReadonlyMap<string, Box>; } | null; busy: boolean; }
+```
+
+## src/components/ui/code-graph-focus.ts
+
+```ts
+function graphKeyHandlers({ graph, boxes, order, tabStop, focusNode, onOpen, onEscape, onExpand, }: { graph: VisibleGraph; boxes: ReadonlyMap<string, Box>; order: readonly string[]; tabStop: string | undefined; focusNode: (key: string) => void; onOpen: (key: string) => void; onEscape: () => void; onExpand: (key: string, open: boolean) => void; }) => { onKeyDown: (event: React.KeyboardEvent, key: string) => void; onCanvasKeyDown: (event: React.KeyboardEvent) => void; }
+function useNodeFocus({ canvas, boxes, tabStop, onLost, }: { canvas: React.RefObject<HTMLDivElement | null>; boxes: ReadonlyMap<string, Box>; tabStop: string | undefined; onLost: () => void; }) => { focusNode: (key: string) => void; focusInPlace: (key: string) => void; movePending: (instead: (key: string) => string) => void; register: (key: string, element: HTMLButtonElement | null) => void; stopDrawn: boolean; onCanvasFocus: (event: React.FocusEvent) => void; onCanvasBlur: (event: React.FocusEvent) => void; }
+function useTabStop({ canvas, boxes, order, preferred, }: { canvas: React.RefObject<HTMLDivElement | null>; boxes: ReadonlyMap<string, Box>; order: readonly string[]; preferred: string | undefined; }) => { tabStop: string | undefined; onNodeFocus: (key: string) => void; onNodeLost: () => void; onFramed: (keys: readonly string[]) => void; }
+```
+
+## src/components/ui/code-graph-frame.ts
+
+```ts
+type CodeGraphFrame = {}
+CodeGraphFrame.keys: readonly string[]
+CodeGraphFrame.id?: string | number | undefined
+const FIT_PADDING: 0.25
+type FocusRequest = {}
+FocusRequest.key: string
+FocusRequest.id: number
+FocusRequest.still: boolean
+function shownKeys(keys: readonly string[] | null | undefined, graph: VisibleGraph, boxes: ReadonlyMap<string, Box>) => string[]
+function useFitBoxes(boxes: ReadonlyMap<string, Box>) => (keys: readonly string[], jump: boolean) => void
+function useFrame({ frame, keys, settled, large, boxes, onFramed, }: { frame: CodeGraphFrame | null; keys: readonly string[]; settled: boolean; large: boolean; boxes: ReadonlyMap<string, Box>; onFramed: () => void; }) => void
+function useViewRequests(prop: CodeGraphFrame | null | undefined, graph: VisibleGraph) => { requests: ViewRequests; setFitTo: (fitTo: readonly string[] | null) => void; requestFocus: (key: string) => void; }
+type ViewRequests = {}
+ViewRequests.frame: CodeGraphFrame | null
+ViewRequests.fitTo: readonly string[] | null
+ViewRequests.focusRequest: FocusRequest | null
+ViewRequests.onFocusMoved: (id: number) => void
 ```
