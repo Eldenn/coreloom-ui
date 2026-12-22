@@ -6,11 +6,27 @@
 // Escape clears), links drawn by count, a minimap, and the view following the selected node.
 import '@xyflow/react/dist/base.css'
 
-import { MarkerType, MiniMap, type MiniMapNodeProps, ReactFlow, useReactFlow } from '@xyflow/react'
+import {
+  type FitViewOptions,
+  MarkerType,
+  MiniMap,
+  type MiniMapNodeProps,
+  Position,
+  ReactFlow,
+} from '@xyflow/react'
 import * as React from 'react'
 
 import { CanvasButtons } from '@/components/ui/code-graph-controls'
-import { type Box, nextInDirection } from '@/components/ui/code-graph-layout'
+import { graphKeyHandlers, useNodeFocus, useTabStop } from '@/components/ui/code-graph-focus'
+import {
+  FIT_PADDING,
+  type FocusRequest,
+  shownKeys,
+  useFitBoxes,
+  useFrame,
+  type ViewRequests,
+} from '@/components/ui/code-graph-frame'
+import type { Box } from '@/components/ui/code-graph-layout'
 import type { VisibleGraph } from '@/components/ui/code-graph-model'
 import {
   type CodeGraphActions,
@@ -73,6 +89,36 @@ function MinimapNode({
   )
 }
 
+/** The overview in the corner of the canvas, for the pointer: drag it or zoom in it to move the view. */
+function GraphMinimap({ graph, large }: { graph: VisibleGraph; large: boolean }) {
+  const keys = React.useMemo(
+    () =>
+      large
+        ? new Set(graph.nodes.filter((n) => n.group || n.parent === undefined).map((n) => n.key))
+        : null,
+    [graph, large],
+  )
+  return (
+    <MinimapKeysContext value={keys}>
+      <MiniMap<CodeGraphFlowNode>
+        className="!m-2 overflow-hidden rounded-md border border-border max-sm:hidden"
+        style={{ width: 150, height: 100 }}
+        bgColor="var(--color-card)"
+        maskColor="color-mix(in oklab, var(--color-background) 72%, transparent)"
+        nodeColor={(node) =>
+          node.data.visible.expanded ? 'transparent' : TONE_COLOUR[node.data.mapTone]
+        }
+        nodeStrokeColor={(node) =>
+          node.data.visible.expanded ? 'var(--color-border-strong)' : 'transparent'
+        }
+        pannable
+        zoomable
+        nodeComponent={MinimapNode}
+      />
+    </MinimapKeysContext>
+  )
+}
+
 /**
  * Above this many drawn nodes, only those in view are rendered, and the first view stops zooming
  * out at LARGE_FIT_ZOOM, where labels can still be read (the minimap shows the whole graph): a
@@ -81,11 +127,32 @@ function MinimapNode({
 const MANY_NODES = 400
 const LARGE_FIT_ZOOM = 0.75
 
+/** A node's handles are this wide and high (px), centred on its left and right edges. */
+const HANDLE_SIZE = 4
+
+/**
+ * The size and handles of a node as React Flow would measure them. Given both, it draws only the
+ * nodes in view of a large graph; without them it first draws every node to measure it.
+ */
+function measuresOf(box: Box, group: boolean): Pick<CodeGraphFlowNode, 'measured' | 'handles'> {
+  // An open group has a border, inside which its handles are placed.
+  const border = group ? 1 : 0
+  const handle = { y: box.height / 2 - HANDLE_SIZE / 2, width: HANDLE_SIZE, height: HANDLE_SIZE }
+  const left = border - HANDLE_SIZE / 2
+  return {
+    measured: { width: box.width, height: box.height },
+    handles: [
+      { ...handle, type: 'target', position: Position.Left, x: left },
+      { ...handle, type: 'source', position: Position.Right, x: box.width - HANDLE_SIZE - left },
+    ],
+  }
+}
+
 function flowNodes(
   graph: VisibleGraph,
   boxes: ReadonlyMap<string, Box>,
   mapTone: (key: string) => CodeGraphTone,
-  tabStop: string | undefined,
+  measured: boolean,
 ): CodeGraphFlowNode[] {
   const out: CodeGraphFlowNode[] = []
   for (const visible of graph.nodes) {
@@ -99,8 +166,9 @@ function flowNodes(
       ...(visible.parent !== undefined && parent ? { parentId: visible.parent } : {}),
       width: box.width,
       height: box.height,
+      ...(measured ? measuresOf(box, visible.expanded) : {}),
       style: { width: box.width, height: box.height },
-      data: { visible, tabStop: visible.key === tabStop, mapTone: mapTone(visible.key) },
+      data: { visible, mapTone: mapTone(visible.key) },
       draggable: false,
       selectable: false,
       focusable: false,
@@ -112,7 +180,13 @@ function flowNodes(
 
 function flowEdges(
   graph: VisibleGraph,
-  state: { dim: (key: string) => boolean; path: ReadonlySet<string>; selected: string | null },
+  state: {
+    dim: (key: string) => boolean
+    path: ReadonlySet<string>
+    /** Links off the path fade even when they touch a lit node. */
+    fadeOtherLinks: boolean
+    selected: string | null
+  },
 ): CodeGraphFlowEdge[] {
   return graph.edges.map((e) => {
     const onPath = state.path.has(e.id)
@@ -139,140 +213,108 @@ function flowEdges(
         kinds: e.kinds,
         onPath,
         highlighted,
-        dimmed: state.dim(e.from) && state.dim(e.to),
+        dimmed: (state.fadeOtherLinks && !onPath) || (state.dim(e.from) && state.dim(e.to)),
       },
     }
   })
 }
 
 /**
- * Where a key moves the focus from `key`: the node that way for an arrow, the first or last for
- * Home and End (undefined when there is none that way); null for keys that don't move it.
+ * The view and the focus following the graph: `fitTo` (a focus, a search pick, a group opened) is
+ * brought into view once laid out (a pick may first open the groups around it); `focusRequest` (a
+ * search pick, a group opened or closed from the keyboard, which redraws the node) moves the focus
+ * to its node.
  */
-function moveTarget(
-  pressed: string,
-  key: string,
-  boxes: ReadonlyMap<string, Box>,
-  order: readonly string[],
-): string | undefined | null {
-  switch (pressed) {
-    case 'ArrowUp':
-    case 'ArrowDown':
-    case 'ArrowLeft':
-    case 'ArrowRight':
-      return nextInDirection(boxes, key, pressed)
-    case 'Home':
-      return order[0]
-    case 'End':
-      return order.at(-1)
-    default:
-      return null
-  }
-}
-
-/**
- * The node buttons, the one that holds the focus, and a way to move it (the view follows). On a
- * large graph only the nodes in view are drawn, so a node out of view gets the focus once the view
- * has moved to it and its button exists.
- */
-function useNodeFocus(
-  canvas: React.RefObject<HTMLDivElement | null>,
-  boxes: ReadonlyMap<string, Box>,
-  tabStop: string | undefined,
-) {
-  const flow = useReactFlow()
-  const buttons = React.useRef(new Map<string, HTMLButtonElement>())
-  const pending = React.useRef<string | null>(null)
-  const stop = React.useRef(tabStop)
-  // Whether the tab stop's button exists; a boolean, so re-checking it doesn't re-render.
-  const [stopDrawn, setStopDrawn] = React.useState(true)
-  const sync = React.useCallback(() => {
-    queueMicrotask(() => {
-      setStopDrawn(stop.current === undefined || buttons.current.has(stop.current))
-    })
-  }, [])
-  React.useEffect(() => {
-    stop.current = tabStop
-    sync()
-  }, [tabStop, sync])
-  const focusNode = (key: string) => {
-    const button = buttons.current.get(key)
-    const box = boxes.get(key)
-    const area = canvas.current?.getBoundingClientRect()
-    const r = button?.getBoundingClientRect()
-    const inSight =
-      area !== undefined &&
-      r !== undefined &&
-      r.left >= area.left &&
-      r.right <= area.right &&
-      r.top >= area.top &&
-      r.bottom <= area.bottom
-    // The view moves only when the node is out of sight.
-    if (box && !inSight)
-      void flow.setCenter(box.x + box.width / 2, box.y + box.height / 2, {
-        zoom: Math.max(flow.getZoom(), 0.6),
-        duration: 0,
-      })
-    if (button) button.focus({ preventScroll: true })
-    else pending.current = key
-  }
-  const register = React.useCallback(
-    (key: string, element: HTMLButtonElement | null) => {
-      if (element) buttons.current.set(key, element)
-      else buttons.current.delete(key)
-      if (key === stop.current) sync()
-      if (element && pending.current === key) {
-        pending.current = null
-        element.focus({ preventScroll: true })
-      }
-    },
-    [sync],
-  )
-  return { focusNode, register, stopDrawn }
-}
-
-/**
- * The view and the focus following the graph: `fitTo` (a focus, a search pick) is brought into
- * view once laid out (a pick may first open the groups around it), without animation under reduced
- * motion; `focusRequest` (a search pick, a group opened or closed from the keyboard, which redraws
- * the node) moves the focus to its node.
- */
-function useFollow(
-  fitTo: readonly string[] | null,
-  focusRequest: { key: string; id: number } | null,
-  boxes: ReadonlyMap<string, Box>,
-  focusNode: (key: string) => void,
-) {
-  const flow = useReactFlow()
-  const fitted = React.useRef<readonly string[] | null>(null)
+function useFollow({
+  requests,
+  boxes,
+  onFocusRequest,
+}: {
+  requests: ViewRequests
+  boxes: ReadonlyMap<string, Box>
+  onFocusRequest: (request: FocusRequest) => void
+}) {
+  const { fitTo, focusRequest, onFocusMoved } = requests
+  const fit = useFitBoxes(boxes)
+  // What is drawn when the canvas mounts is React Flow's first view (`firstFit`).
+  const fitted = React.useRef(fitTo?.every((key) => boxes.has(key)) ? fitTo : null)
   React.useEffect(() => {
     if (!fitTo?.length || fitted.current === fitTo || !fitTo.every((id) => boxes.has(id))) return
     fitted.current = fitTo
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    void flow.fitView({
-      nodes: fitTo.map((id) => ({ id })),
-      padding: 0.25,
-      maxZoom: 1,
-      duration: reduce ? 0 : 300,
-    })
-  }, [fitTo, boxes, flow])
+    fit(fitTo, false)
+  }, [fitTo, boxes, fit])
 
-  const focusLatest = React.useRef(focusNode)
-  React.useEffect(() => {
-    focusLatest.current = focusNode
+  const moveFocus = React.useEffectEvent((request: FocusRequest) => {
+    onFocusRequest(request)
+    onFocusMoved(request.id)
   })
-  const focused = React.useRef(0)
   React.useEffect(() => {
-    if (!focusRequest || focused.current === focusRequest.id || !boxes.has(focusRequest.key)) return
+    if (!focusRequest || !boxes.has(focusRequest.key)) return
     // After the current task: a closing dialog hands the focus back first, then we move it.
     const timer = window.setTimeout(() => {
-      focused.current = focusRequest.id
-      focusLatest.current(focusRequest.key)
+      moveFocus(focusRequest)
     }, 0)
     return () => {
       window.clearTimeout(timer)
     }
   }, [focusRequest, boxes])
+}
+
+/**
+ * Everything that moves the view: the first one (what was asked for last, else the whole graph),
+ * then each request. Returns React Flow's options for the first.
+ */
+function useCanvasView({
+  requests,
+  settled,
+  large,
+  graph,
+  boxes,
+  order,
+  nodeFocus,
+  onFramed,
+}: {
+  requests: ViewRequests
+  settled: boolean
+  large: boolean
+  graph: VisibleGraph
+  boxes: ReadonlyMap<string, Box>
+  order: readonly string[]
+  nodeFocus: Pick<ReturnType<typeof useNodeFocus>, 'focusNode' | 'focusInPlace' | 'movePending'>
+  onFramed: (keys: readonly string[]) => void
+}): FitViewOptions {
+  const { frame, fitTo } = requests
+  const { focusNode, focusInPlace, movePending } = nodeFocus
+  const framed = React.useMemo(() => shownKeys(frame?.keys, graph, boxes), [frame, graph, boxes])
+  /** Where the focus asked for `key` goes: a large graph doesn't draw a node the frame leaves out. */
+  const besideFrame = (key: string) =>
+    large && framed.length && !framed.includes(key)
+      ? (order.find((other) => framed.includes(other)) ?? key)
+      : key
+  useFrame({
+    frame,
+    keys: framed,
+    settled,
+    large,
+    boxes,
+    onFramed: () => {
+      onFramed(framed)
+      movePending(besideFrame)
+    },
+  })
+  useFollow({
+    requests,
+    boxes,
+    onFocusRequest: ({ key, still }) => {
+      if (still) focusInPlace(besideFrame(key))
+      else focusNode(key)
+    },
+  })
+  return React.useMemo(() => {
+    const keys = framed.length ? framed : shownKeys(fitTo, graph, boxes)
+    if (keys.length) return { nodes: keys.map((id) => ({ id })), padding: FIT_PADDING, maxZoom: 1 }
+    return { padding: 0.12, maxZoom: 1, minZoom: large ? LARGE_FIT_ZOOM : undefined }
+  }, [framed, fitTo, graph, boxes, large])
 }
 
 function CodeGraphCanvas({
@@ -283,10 +325,11 @@ function CodeGraphCanvas({
   order,
   preferred,
   path,
+  fadeOtherLinks,
   dim,
   selected,
-  fitTo,
-  focusRequest,
+  requests,
+  settled,
   height,
   minimap,
   label,
@@ -304,140 +347,126 @@ function CodeGraphCanvas({
   /** The node that should hold the canvas's tab stop. */
   preferred: string | undefined
   path: ReadonlySet<string>
+  /** Links off the path fade even when they touch a lit node (highlighted nodes and their tree). */
+  fadeOtherLinks: boolean
   dim: (key: string) => boolean
   selected: string | null
-  /** Nodes to bring into view when they change (a focus, a search pick). */
-  fitTo: readonly string[] | null
-  /** A node to move the focus to once it is drawn (`id` changes for each request). */
-  focusRequest: { key: string; id: number } | null
+  /** What to bring into view, and the node to move the focus to. */
+  requests: ViewRequests
+  /** `graph` and `boxes` are the current state's, not the last ones shown while it is laid out. */
+  settled: boolean
   height: number | string
   minimap: boolean
   label: string
-  actions: Omit<CodeGraphActions, 'onKeyDown' | 'onFocus' | 'register' | 'look'>
+  actions: Omit<CodeGraphActions, 'onKeyDown' | 'onFocus' | 'register' | 'look' | 'tabStop'>
   onEscape: () => void
   onExpand: (key: string, open: boolean) => void
 }) {
   const t = useCoreloomI18n().messages.codeGraph
   const keysId = React.useId()
   const canvas = React.useRef<HTMLDivElement>(null)
-  const [focusKey, setFocusKey] = React.useState<string | null>(null)
-  const tabStop = focusKey !== null && boxes.has(focusKey) ? focusKey : preferred
-  const { focusNode, register, stopDrawn } = useNodeFocus(canvas, boxes, tabStop)
+  const { tabStop, onNodeFocus, onNodeLost, onFramed } = useTabStop({
+    canvas,
+    boxes,
+    order,
+    preferred,
+  })
+  const nodeFocus = useNodeFocus({ canvas, boxes, tabStop, onLost: onNodeLost })
   const large = graph.nodes.length > MANY_NODES
-  const mapKeys = React.useMemo(
-    () =>
-      large
-        ? new Set(graph.nodes.filter((n) => n.group || n.parent === undefined).map((n) => n.key))
-        : null,
-    [graph, large],
-  )
+  const firstFit = useCanvasView({
+    requests,
+    settled,
+    large,
+    graph,
+    boxes,
+    order,
+    nodeFocus,
+    onFramed,
+  })
 
+  // React Flow fits its first view once it has measured the first graph; it needs no measure of a
+  // later one (a group opened), which on a large graph would draw every node again.
+  const [firstGraph] = React.useState(graph)
+  const measured = large && graph !== firstGraph
   const nodes = React.useMemo(
-    () => flowNodes(graph, boxes, mapTone, tabStop),
-    [graph, boxes, mapTone, tabStop],
+    () => flowNodes(graph, boxes, mapTone, measured),
+    [graph, boxes, mapTone, measured],
   )
   const edges = React.useMemo(
-    () => flowEdges(graph, { dim, path, selected }),
-    [graph, dim, path, selected],
+    () => flowEdges(graph, { dim, path, fadeOtherLinks, selected }),
+    [graph, dim, path, fadeOtherLinks, selected],
   )
 
-  // A focus or a search pick brings its nodes into view; a focus asked for by the graph lands.
-  useFollow(fitTo, focusRequest, boxes, focusNode)
-
-  // Without a drawn tab stop (it is out of view on a large graph), the canvas itself takes the
-  // Tab and hands the focus to that node.
-
-  const onCanvasFocus = (event: React.FocusEvent) => {
-    if (event.target === event.currentTarget && tabStop !== undefined) focusNode(tabStop)
-  }
-
-  const onKeyDown = (event: React.KeyboardEvent, key: string) => {
-    const target = moveTarget(event.key, key, boxes, order)
-    if (target !== null) {
-      event.preventDefault()
-      if (target !== undefined) focusNode(target)
-      return
-    }
-    const entry = graph.nodes.find((n) => n.key === key)
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      actions.open(key)
-    } else if ((event.key === '+' || event.key === '=') && entry?.group) onExpand(key, true)
-    else if (event.key === '-' && entry) onExpand(entry.group ? key : (entry.parent ?? key), false)
-    else if (event.key === 'Escape') onEscape()
-  }
-
+  const { onKeyDown, onCanvasKeyDown } = graphKeyHandlers({
+    graph,
+    boxes,
+    order,
+    tabStop,
+    focusNode: nodeFocus.focusNode,
+    onOpen: actions.open,
+    onEscape,
+    onExpand,
+  })
   const context: CodeGraphActions = {
     ...actions,
+    toggle: (key) => {
+      // The chevron pressed goes away with the group it redraws: the node keeps the focus.
+      nodeFocus.focusInPlace(key)
+      actions.toggle(key)
+    },
     onKeyDown,
-    onFocus: setFocusKey,
-    register,
+    onFocus: onNodeFocus,
+    register: nodeFocus.register,
     look,
+    tabStop,
   }
 
   return (
     <CodeGraphActionsContext value={context}>
-      <MinimapKeysContext value={mapKeys}>
-        <div
-          ref={canvas}
-          role="group"
-          aria-label={label}
-          aria-describedby={keysId}
-          tabIndex={stopDrawn ? undefined : 0}
-          onFocus={onCanvasFocus}
-          className="relative min-h-0 bg-inset/40 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
-          style={{ height }}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- it holds the focus when the focused node is out of view; keys then go back to the nodes */}
+      <div
+        ref={canvas}
+        role="group"
+        aria-label={label}
+        aria-describedby={keysId}
+        tabIndex={nodeFocus.stopDrawn ? -1 : 0}
+        onFocus={nodeFocus.onCanvasFocus}
+        onBlur={nodeFocus.onCanvasBlur}
+        onKeyDown={onCanvasKeyDown}
+        className="relative min-h-0 bg-inset/40 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+        style={{ height }}
+      >
+        <p id={keysId} hidden>
+          {t.keys}
+        </p>
+        <ReactFlow<CodeGraphFlowNode, CodeGraphFlowEdge>
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={NODE_TYPES}
+          edgeTypes={EDGE_TYPES}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          nodesFocusable={false}
+          edgesFocusable={false}
+          elementsSelectable={false}
+          onlyRenderVisibleElements={large}
+          fitView
+          fitViewOptions={firstFit}
+          minZoom={0.02}
+          zIndexMode="manual"
+          // A click may slip a few pixels, on a touch screen above all: still a click.
+          paneClickDistance={4}
+          maxZoom={2}
+          proOptions={{ hideAttribution: true }}
+          deleteKeyCode={null}
+          ariaLabelConfig={{ 'minimap.ariaLabel': t.minimap }}
         >
-          <p id={keysId} hidden>
-            {t.keys}
-          </p>
-          <ReactFlow<CodeGraphFlowNode, CodeGraphFlowEdge>
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={NODE_TYPES}
-            edgeTypes={EDGE_TYPES}
-            nodesDraggable={false}
-            nodesConnectable={false}
-            nodesFocusable={false}
-            edgesFocusable={false}
-            elementsSelectable={false}
-            onlyRenderVisibleElements={large}
-            fitView
-            fitViewOptions={{
-              padding: 0.12,
-              maxZoom: 1,
-              minZoom: large ? LARGE_FIT_ZOOM : undefined,
-            }}
-            minZoom={0.02}
-            zIndexMode="manual"
-            maxZoom={2}
-            proOptions={{ hideAttribution: true }}
-            deleteKeyCode={null}
-            ariaLabelConfig={{ 'minimap.ariaLabel': t.minimap }}
-          >
-            <CanvasButtons />
-            {minimap ? (
-              <MiniMap<CodeGraphFlowNode>
-                className="!m-2 overflow-hidden rounded-md border border-border max-sm:hidden"
-                style={{ width: 150, height: 100 }}
-                bgColor="var(--color-card)"
-                maskColor="color-mix(in oklab, var(--color-background) 72%, transparent)"
-                nodeColor={(node) =>
-                  node.data.visible.expanded ? 'transparent' : TONE_COLOUR[node.data.mapTone]
-                }
-                nodeStrokeColor={(node) =>
-                  node.data.visible.expanded ? 'var(--color-border-strong)' : 'transparent'
-                }
-                pannable
-                zoomable
-                nodeComponent={MinimapNode}
-              />
-            ) : null}
-          </ReactFlow>
-        </div>
-      </MinimapKeysContext>
+          <CanvasButtons />
+          {minimap ? <GraphMinimap graph={graph} large={large} /> : null}
+        </ReactFlow>
+      </div>
     </CodeGraphActionsContext>
   )
 }
 
-export { CodeGraphCanvas, type NodeLook }
+export { CodeGraphCanvas, MANY_NODES, type NodeLook }

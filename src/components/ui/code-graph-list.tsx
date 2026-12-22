@@ -4,11 +4,16 @@
 // node in its groups, with its kind, status, badge, description and links, for screen readers and
 // small screens. The search (⌘K / Ctrl+K, or the Search button) finds any node, even one inside a
 // collapsed group.
+import { type LucideIcon, MapPinIcon, WaypointsIcon } from 'lucide-react'
 import * as React from 'react'
 
 import type { ResolvedKind } from '@/components/ui/code-graph-hooks'
 import type { CodeGraphEdge, GraphIndex } from '@/components/ui/code-graph-model'
-import { type CodeGraphStatuses, TONE_TEXT } from '@/components/ui/code-graph-parts'
+import {
+  type CodeGraphStatus,
+  type CodeGraphStatuses,
+  TONE_TEXT,
+} from '@/components/ui/code-graph-parts'
 import {
   CommandDialog,
   CommandEmpty,
@@ -38,12 +43,47 @@ function useRelations(index: GraphIndex, edges: readonly CodeGraphEdge[]) {
   }, [index, edges, t])
 }
 
+/** What follows a node's name in the list: its kind, status, badge, and its part in a highlight. */
+function NodeFacts({
+  kind,
+  status,
+  badge,
+  mark,
+}: {
+  kind: string
+  status: CodeGraphStatus | undefined
+  badge: string | undefined
+  /** What a highlighted node, or one that joins them, says; its id describes the node's button. */
+  mark: { id: string; text: string; icon: LucideIcon } | undefined
+}) {
+  return (
+    <>
+      <span className="text-fg-secondary">{` · ${kind}`}</span>
+      {status ? (
+        <span className={cn('font-medium', TONE_TEXT[status.tone])}>{` · ${status.label}`}</span>
+      ) : null}
+      {badge ? <span className="text-fg-secondary">{` · ${badge}`}</span> : null}
+      {mark ? (
+        <span className="font-medium text-primary-text">
+          {' · '}
+          <span className="whitespace-nowrap">
+            <mark.icon aria-hidden className="mr-0.5 mb-0.5 inline size-3.5" />
+            <span id={mark.id}>{mark.text}</span>
+          </span>
+        </span>
+      ) : null}
+    </>
+  )
+}
+
 function CodeGraphList({
   index,
   edges,
   hiddenKinds,
   kindOf,
   statuses,
+  highlighted,
+  joining,
   selected,
   onSelect,
   onOpen,
@@ -54,6 +94,9 @@ function CodeGraphList({
   hiddenKinds: ReadonlySet<string>
   kindOf: (kind: string) => ResolvedKind
   statuses: CodeGraphStatuses | undefined
+  highlighted: ReadonlySet<string>
+  /** The nodes in between, which join the highlighted ones. */
+  joining: ReadonlySet<string>
   selected: string | null
   onSelect: (key: string) => void
   onOpen: ((key: string) => void) | undefined
@@ -62,6 +105,11 @@ function CodeGraphList({
   const t = useCoreloomI18n().messages.codeGraph
   const relations = useRelations(index, edges)
   const baseId = React.useId()
+
+  const markOf = (key: string, id: string) => {
+    if (highlighted.has(key)) return { id, text: t.highlighted, icon: MapPinIcon }
+    return joining.has(key) ? { id, text: t.joins, icon: WaypointsIcon } : undefined
+  }
 
   const item = (key: string): React.ReactNode => {
     const node = index.byKey.get(key)
@@ -72,6 +120,7 @@ function CodeGraphList({
     const children = (index.children.get(key) ?? []).map(item).filter(Boolean)
     const isSelected = selected === key
     const textId = `${baseId}-${key}`
+    const mark = markOf(key, `${textId}-highlighted`)
     return (
       <li key={key} className="flex flex-col gap-1">
         <div
@@ -86,7 +135,7 @@ function CodeGraphList({
               <button
                 type="button"
                 aria-pressed={isSelected}
-                aria-describedby={textId}
+                aria-describedby={mark ? `${mark.id} ${textId}` : textId}
                 onClick={() => {
                   onSelect(key)
                 }}
@@ -94,13 +143,7 @@ function CodeGraphList({
               >
                 {node.label}
               </button>
-              <span className="text-fg-secondary">{` · ${kind.label}`}</span>
-              {status ? (
-                <span
-                  className={cn('font-medium', TONE_TEXT[status.tone])}
-                >{` · ${status.label}`}</span>
-              ) : null}
-              {node.badge ? <span className="text-fg-secondary">{` · ${node.badge}`}</span> : null}
+              <NodeFacts kind={kind.label} status={status} badge={node.badge} mark={mark} />
             </p>
             <div id={textId} className="flex flex-col gap-0.5 text-[12.5px] text-fg-secondary">
               {node.description ? <p className="m-0">{node.description}</p> : null}

@@ -27,6 +27,7 @@ import {
   FileCodeIcon,
   GlobeIcon,
   type LucideIcon,
+  MapPinIcon,
   RouteIcon,
   SquareFunctionIcon,
   TableIcon,
@@ -94,6 +95,13 @@ const TONE_TEXT: Record<CodeGraphTone, string> = {
   danger: 'text-destructive',
 }
 
+/** Why a drawn node is highlighted: itself, or what it holds while it is closed. */
+interface CodeGraphHighlight {
+  own: boolean
+  /** How many highlighted nodes a closed group holds. */
+  inside: number
+}
+
 /** How a node looks: computed by CodeGraph for each drawn node. */
 interface CodeGraphNodeLook {
   kindLabel: string
@@ -107,6 +115,8 @@ interface CodeGraphNodeLook {
   selected: boolean
   dimmed: boolean
   onPath: boolean
+  /** Set when the node is highlighted, or holds highlighted nodes. */
+  highlight?: CodeGraphHighlight
 }
 
 /** What a node needs to draw itself; the handlers come from the context. */
@@ -122,7 +132,6 @@ interface CodeGraphNodeData extends CodeGraphNodeLook {
  */
 interface CodeGraphFlowData extends Record<string, unknown> {
   visible: VisibleNode
-  tabStop: boolean
   /** The node's colour in the minimap. */
   mapTone: CodeGraphTone
 }
@@ -139,7 +148,10 @@ type CodeGraphFlowNode = Node<CodeGraphFlowData, 'code' | 'group'>
 type CodeGraphFlowEdge = FlowEdge<CodeGraphEdgeData, 'merged'>
 
 interface CodeGraphActions {
+  /** Selects the node, or clears the selection when it is the selected one (the Space key). */
   select: (key: string) => void
+  /** Selects the node and never clears it (a click), so that a double click ends selected. */
+  selectOnly: (key: string) => void
   open: (key: string) => void
   toggle: (key: string) => void
   onKeyDown: (event: React.KeyboardEvent, key: string) => void
@@ -147,6 +159,11 @@ interface CodeGraphActions {
   register: (key: string, element: HTMLButtonElement | null) => void
   /** How a node looks, computed when it is drawn. */
   look: (key: string) => CodeGraphNodeLook
+  /**
+   * The node that holds the canvas's tab stop. Here and not in React Flow's data: new data for
+   * thousands of nodes makes React Flow draw and measure every one of them again, in view or not.
+   */
+  tabStop: string | undefined
 }
 
 const CodeGraphActionsContext = React.createContext<CodeGraphActions | null>(null)
@@ -159,8 +176,9 @@ function useActions(): CodeGraphActions {
 
 /** A drawn node's whole look: React Flow's data and the look from the context. */
 function useNodeData(flow: CodeGraphFlowData): CodeGraphNodeData {
-  const { look } = useActions()
-  return { ...look(flow.visible.key), visible: flow.visible, tabStop: flow.tabStop }
+  const { look, tabStop } = useActions()
+  const { visible } = flow
+  return { ...look(visible.key), visible, tabStop: visible.key === tabStop }
 }
 
 /** The worst tone among `tones`, or undefined when there are none. */
@@ -168,6 +186,12 @@ function worstTone(tones: Iterable<CodeGraphTone>): CodeGraphTone | undefined {
   const set = new Set(tones)
   return TONE_ORDER.find((tone) => set.has(tone))
 }
+
+/**
+ * On every button of a node. React Flow gives a node that is neither draggable nor selectable
+ * `pointer-events: none`, which its buttons would inherit: clicks would fall through to the canvas.
+ */
+const TAKES_POINTER = 'pointer-events-auto'
 
 const HANDLE = '!size-1 !min-h-0 !min-w-0 !border-0 !bg-transparent'
 
@@ -178,6 +202,36 @@ function Handles() {
       <Handle type="source" position={Position.Right} isConnectable={false} className={HANDLE} />
     </>
   )
+}
+
+/**
+ * How long after a click (ms) a second one may still make it a double click: the slowest setting
+ * of Windows (a page can't read the person's own).
+ */
+const DOUBLE_CLICK_MS = 900
+
+/**
+ * Whether the node was just clicked, and a way to say so. React Flow zooms in on a double click or
+ * a double tap unless its target has the class `nopan`; that class also stops a drag that starts
+ * there from moving the view. So a node has it only while a double click may be on its way.
+ */
+function useJustClicked(): [boolean, () => void] {
+  const [clicked, setClicked] = React.useState(false)
+  React.useEffect(() => {
+    if (!clicked) return
+    const timer = window.setTimeout(() => {
+      setClicked(false)
+    }, DOUBLE_CLICK_MS)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [clicked])
+  return [
+    clicked,
+    () => {
+      setClicked(true)
+    },
+  ]
 }
 
 /** The node's button: one tab stop for the whole canvas, arrows move between nodes. */
@@ -191,19 +245,30 @@ function NodeButton({
   children: React.ReactNode
 }) {
   const actions = useActions()
+  const { register } = actions
   const key = data.visible.key
+  const [justClicked, markClicked] = useJustClicked()
+  const ref = React.useCallback(
+    (element: HTMLButtonElement | null) => {
+      register(key, element)
+    },
+    [register, key],
+  )
   return (
     <button
-      ref={(element) => {
-        actions.register(key, element)
-      }}
+      ref={ref}
       type="button"
       data-code-graph-node={key}
       tabIndex={data.tabStop ? 0 : -1}
       aria-pressed={data.selected}
       aria-label={data.name}
-      onClick={() => {
-        actions.select(key)
+      onClick={(event) => {
+        // Space, and assistive technology, click without a pointer (detail 0): they toggle.
+        if (event.detail === 0) actions.select(key)
+        else {
+          markClicked()
+          actions.selectOnly(key)
+        }
       }}
       onDoubleClick={() => {
         actions.open(key)
@@ -215,11 +280,38 @@ function NodeButton({
         actions.onKeyDown(event, key)
       }}
       className={cn(
-        'nodrag nopan cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+        'nodrag cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+        TAKES_POINTER,
+        justClicked && 'nopan',
         className,
       )}
     >
       {children}
+    </button>
+  )
+}
+
+/** The chevron that opens or closes a group. The keyboard has plus and minus on the node itself. */
+function GroupToggle({ visible, className }: { visible: VisibleNode; className?: string }) {
+  const actions = useActions()
+  const t = useCoreloomI18n().messages.codeGraph
+  const { label } = visible.node
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-label={visible.expanded ? t.collapse(label) : t.expand(label)}
+      onClick={(event) => {
+        // The second click of a double click would undo the first.
+        if (event.detail < 2) actions.toggle(visible.key)
+      }}
+      className={cn(
+        'nodrag nopan flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring',
+        TAKES_POINTER,
+        className,
+      )}
+    >
+      <ExpandIcon open={visible.expanded} className="size-4" />
     </button>
   )
 }
@@ -230,11 +322,13 @@ function leafClass(data: CodeGraphNodeData): string {
   return cn(
     'flex h-full w-full items-center gap-2.5 border px-3 text-left transition-[border-color,box-shadow,background-color] duration-base hover:border-border-strong',
     data.shape === 'pill' ? 'rounded-full' : 'rounded-lg',
-    data.visible.group && 'border-dashed',
+    // Room on the right for the chevron that opens it.
+    data.visible.group && 'border-dashed pr-9',
     TONE_NODE[tone],
     data.dimmed ? 'border-border-subtle bg-inset shadow-none' : 'shadow-xs',
     data.selected && 'border-primary ring-2 ring-primary/40',
     data.onPath && !data.selected && 'border-primary',
+    data.highlight && !data.selected && 'ring-1 ring-primary',
   )
 }
 
@@ -266,13 +360,41 @@ function LeafText({ data }: { data: CodeGraphNodeData }) {
   )
 }
 
+/**
+ * The pin on a highlighted node: a shape, so that it isn't told by colour alone. A closed group
+ * also says how many highlighted nodes it holds. (The accessible name says both in words.)
+ */
+function HighlightPin({
+  highlight,
+  className,
+}: {
+  highlight: CodeGraphHighlight
+  className?: string
+}) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'pointer-events-none flex h-5 min-w-5 shrink-0 items-center justify-center gap-0.5 rounded-full border border-primary bg-background px-1 font-mono text-[10.5px] leading-none font-semibold text-primary-text',
+        className,
+      )}
+    >
+      <MapPinIcon className="size-3" />
+      {highlight.inside > 0 ? highlight.inside : null}
+    </span>
+  )
+}
+
 function CodeGraphLeaf({ data: flow }: NodeProps<CodeGraphFlowNode>) {
   const data = useNodeData(flow)
   const { visible, icon: Icon } = data
   // An opaque base under the tinted surface: links pass behind nodes, never through them.
   return (
     <div
-      className={cn('h-full w-full bg-card', data.shape === 'pill' ? 'rounded-full' : 'rounded-lg')}
+      className={cn(
+        'relative h-full w-full bg-card',
+        data.shape === 'pill' ? 'rounded-full' : 'rounded-lg',
+      )}
     >
       <Handles />
       <NodeButton data={data} className={leafClass(data)}>
@@ -295,36 +417,32 @@ function CodeGraphLeaf({ data: flow }: NodeProps<CodeGraphFlowNode>) {
           </span>
         ) : null}
       </NodeButton>
+      {data.highlight ? (
+        <HighlightPin highlight={data.highlight} className="absolute -top-2.5 -left-2" />
+      ) : null}
+      {visible.group ? (
+        <GroupToggle visible={visible} className="absolute top-1/2 right-2 -translate-y-1/2" />
+      ) : null}
     </div>
   )
 }
 
 function CodeGraphGroup({ data: flow }: NodeProps<CodeGraphFlowNode>) {
   const data = useNodeData(flow)
-  const t = useCoreloomI18n().messages.codeGraph
-  const actions = useActions()
   const { visible, icon: Icon, status } = data
   return (
     <div
       className={cn(
         'relative h-full w-full rounded-xl border transition-colors duration-fast',
-        data.selected ? 'border-primary' : 'border-border',
-        data.dimmed ? 'border-border-subtle bg-transparent' : 'bg-card/60',
+        data.selected || data.highlight ? 'border-primary' : 'border-border',
+        data.dimmed && 'border-border-subtle bg-transparent',
+        !data.dimmed && 'bg-card/60',
       )}
     >
       <Handles />
       <div className="absolute inset-x-2 top-2 flex items-center gap-1">
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label={t.collapse(visible.node.label)}
-          onClick={() => {
-            actions.toggle(visible.key)
-          }}
-          className="nodrag nopan flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring"
-        >
-          <ChevronDownIcon aria-hidden className="size-4" />
-        </button>
+        <GroupToggle visible={visible} />
+        {data.highlight ? <HighlightPin highlight={data.highlight} /> : null}
         <NodeButton
           data={data}
           className="flex min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5 text-left hover:bg-accent/60"
@@ -386,7 +504,12 @@ function CodeGraphMergedEdge({
         path={path}
         markerEnd={markerEnd}
         className={cn(tone, 'transition-opacity duration-fast', data?.dimmed && 'opacity-20')}
-        style={{ strokeWidth: data?.onPath ? strokeFor(count) + 1 : strokeFor(count) }}
+        style={{
+          strokeWidth: data?.onPath ? strokeFor(count) + 1 : strokeFor(count),
+          // Inline: React Flow's own stylesheet is outside the cascade layers, so it wins over the
+          // stroke classes, and a lit link must be told from the others.
+          ...(data?.onPath ? { stroke: 'var(--color-primary)' } : {}),
+        }}
       />
       {count > 1 && !data?.dimmed ? (
         <EdgeLabelRenderer>
@@ -408,7 +531,7 @@ function CodeGraphMergedEdge({
 const NODE_TYPES = { code: CodeGraphLeaf, group: CodeGraphGroup }
 const EDGE_TYPES = { merged: CodeGraphMergedEdge }
 
-/** The collapse toggle's icon for a list (closed: chevron right). */
+/** The icon of a group's toggle (closed: chevron right). */
 function ExpandIcon({ open, className }: { open: boolean; className?: string }) {
   const Icon = open ? ChevronDownIcon : ChevronRightIcon
   return <Icon aria-hidden className={className} />
@@ -421,6 +544,7 @@ export {
   type CodeGraphFlowData,
   type CodeGraphFlowEdge,
   type CodeGraphFlowNode,
+  type CodeGraphHighlight,
   type CodeGraphKind,
   type CodeGraphKinds,
   type CodeGraphNodeData,

@@ -3370,6 +3370,17 @@ const en = {
     path: (names: string) => `Path: ${names}`,
     pathAnyDirection: (names: string) => `Path, following links either way: ${names}`,
     noPath: (from: string, to: string) => `No path between ${from} and ${to}.`,
+    highlighted: 'highlighted',
+    highlightedInside: (n: number) => `${n} highlighted inside`,
+    highlightedNodes: (names: string, more: number) =>
+      more > 0 ? `Highlighted: ${names} and ${more} more.` : `Highlighted: ${names}.`,
+    highlightedJoined: 'Links join them all.',
+    highlightedApart: (sets: number, nodes: number) =>
+      sets === nodes ? 'No links join them.' : `Links join them in ${sets} separate sets.`,
+    highlightedThrough: (names: string, more: number) =>
+      more > 0 ? `Joined through: ${names} and ${more} more.` : `Joined through: ${names}.`,
+    joins: 'joins highlighted nodes',
+    joinsInside: (n: number) => `${n} joining highlighted nodes inside`,
     selected: (name: string) => `${name} selected.`,
     focused: (name: string) => `Showing the links of ${name}.`,
     keys: 'Arrow keys move between nodes, Enter opens, Space selects, plus and minus expand and collapse a group, Escape clears the selection.',
@@ -7027,6 +7038,22 @@ const fr: Messages = {
     path: (names) => `Chemin : ${names}`,
     pathAnyDirection: (names) => `Chemin, en suivant les liens dans les deux sens : ${names}`,
     noPath: (from, to) => `Aucun chemin entre ${from} et ${to}.`,
+    highlighted: 'mis en avant',
+    highlightedInside: (n) => `${n} mis en avant à l’intérieur`,
+    highlightedNodes: (names, more) =>
+      more > 0 ? `Mis en avant : ${names} et ${more} de plus.` : `Mis en avant : ${names}.`,
+    highlightedJoined: 'Des liens les relient tous.',
+    highlightedApart: (sets, nodes) =>
+      sets === nodes
+        ? 'Aucun lien ne les relie.'
+        : `Des liens les relient en ${sets} ensembles séparés.`,
+    highlightedThrough: (names, more) =>
+      more > 0 ? `Reliés par : ${names} et ${more} de plus.` : `Reliés par : ${names}.`,
+    joins: 'relie des nœuds mis en avant',
+    joinsInside: (n) =>
+      n === 1
+        ? '1 à l’intérieur relie des nœuds mis en avant'
+        : `${n} à l’intérieur relient des nœuds mis en avant`,
     selected: (name) => `${name} sélectionné.`,
     focused: (name) => `Affichage des liens de ${name}.`,
     keys: 'Les flèches passent d’un nœud à l’autre, Entrée ouvre, Espace sélectionne, plus et moins déplient et replient un groupe, Échap efface la sélection.',

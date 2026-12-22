@@ -9,7 +9,7 @@
 import { ReactFlowProvider } from '@xyflow/react'
 import * as React from 'react'
 
-import { CodeGraphCanvas } from '@/components/ui/code-graph-canvas'
+import { CodeGraphCanvas, MANY_NODES } from '@/components/ui/code-graph-canvas'
 import {
   CodeGraphToolbar,
   type CodeGraphView,
@@ -18,9 +18,12 @@ import {
   useFullscreen,
 } from '@/components/ui/code-graph-controls'
 import { useCodeGraphLayout } from '@/components/ui/code-graph-engine'
+import { type CodeGraphFrame, useViewRequests } from '@/components/ui/code-graph-frame'
 import {
   useDim,
+  useHighlight,
   useKindResolver,
+  useLit,
   useNodeLook,
   usePath,
   worstTones,
@@ -32,6 +35,7 @@ import {
   type CodeGraphEdge,
   type CodeGraphFilters,
   type CodeGraphNode,
+  type GraphIndex,
   indexGraph,
   neighboursOf,
   visibleGraph,
@@ -68,6 +72,19 @@ interface CodeGraphProps {
   onFocusChange?: (key: string | null) => void
   /** Two keys: the shortest chain of links between them lights up. */
   path?: readonly [string, string] | null
+  /**
+   * Nodes that stand out, by key, with the links that join them: `path`'s for two nodes, a tree of
+   * short chains for more. The other nodes fade. Keys that aren't in the graph are ignored.
+   */
+  highlighted?: readonly string[] | null
+  /**
+   * Brings nodes into view, once per request: when `keys` or `id` changes, after the layout of
+   * whatever changed with it. It opens no group (a closed one is framed for what it holds) and
+   * leaves the selection, the focus and the filters alone. The last request wins: a search pick, a
+   * focus or a group opened on a large graph takes the place of an earlier frame, and is replaced
+   * by a later one.
+   */
+  frame?: CodeGraphFrame | null
   filters?: CodeGraphFilters
   defaultFilters?: CodeGraphFilters
   onFiltersChange?: (filters: CodeGraphFilters) => void
@@ -203,7 +220,9 @@ function useDrawnGraph(
   const kindOf = useKindResolver(props.kinds)
   const labelOf = React.useCallback((key: string) => index.byKey.get(key)?.label ?? key, [index])
   const tones = React.useMemo(() => worstTones(index, statuses), [index, statuses])
-  const lit = usePath(props.path, edges, drawn, labelOf)
+  const pathLit = usePath(props.path, edges, drawn, labelOf)
+  const highlight = useHighlight(props.highlighted, edges, drawn, labelOf)
+  const lit = useLit(pathLit, highlight)
   const shownFocus = focus === null ? undefined : drawn.shownAs.get(focus)
   const neighbours = React.useMemo(
     () => (shownFocus === undefined ? null : neighboursOf(drawn, shownFocus)),
@@ -257,12 +276,18 @@ function useDrawnGraph(
   return {
     index,
     hiddenKinds,
+    /** The graph of the current state; `drawn` is the last one laid out. */
+    graph,
     layout,
     busy,
     drawn,
     kindOf,
     labelOf,
     lit,
+    highlighted: highlight.keys,
+    joining: highlight.through,
+    // A focus asks for all the links of its node: they stay.
+    fadeOtherLinks: highlight.edges.size > 0 && neighbours === null,
     look,
     dim,
     shownSelected,
@@ -274,19 +299,27 @@ function useDrawnGraph(
   }
 }
 
+/** The nodes drawn in a group once it is open: its children, without the kinds filtered out. */
+function shownInside(
+  index: GraphIndex,
+  key: string,
+  hiddenKinds: ReadonlySet<string>,
+): readonly string[] {
+  return (index.children.get(key) ?? []).filter(
+    (child) => !hiddenKinds.has(index.byKey.get(child)?.kind ?? ''),
+  )
+}
+
 /** What people do to the graph: select, focus, expand, search; with what to announce and show. */
 function useGraphActions(
   state: ReturnType<typeof useGraphState>,
   g: ReturnType<typeof useDrawnGraph>,
+  frame: CodeGraphFrame | null | undefined,
 ) {
   const t = useCoreloomI18n().messages.codeGraph
   const [searching, setSearching] = React.useState(false)
-  const [fitTo, setFitTo] = React.useState<readonly string[] | null>(null)
   const [announcement, setAnnouncement] = React.useState('')
-  const [focusRequest, setFocusRequest] = React.useState<{ key: string; id: number } | null>(null)
-  const requestFocus = (key: string) => {
-    setFocusRequest((last) => ({ key, id: (last?.id ?? 0) + 1 }))
-  }
+  const { requests, setFitTo, requestFocus } = useViewRequests(frame, g.graph)
   const { focus, expanded } = state
   const select = (key: string | null) => {
     state.setSelected(key)
@@ -304,6 +337,10 @@ function useGraphActions(
     if (open) next.add(key)
     else next.delete(key)
     state.setExpanded(next)
+    // On a large graph, what the group holds may be laid out out of view, where nothing is drawn.
+    const inside = open ? shownInside(g.index, key, g.hiddenKinds) : []
+    if (inside.length && g.drawn.nodes.length + inside.length > MANY_NODES)
+      setFitTo([key, ...inside])
   }
   const pick = (key: string) => {
     setSearching(false)
@@ -324,8 +361,7 @@ function useGraphActions(
   return {
     searching,
     setSearching,
-    fitTo,
-    focusRequest,
+    requests,
     announcement,
     select,
     toggleFocus,
@@ -342,15 +378,16 @@ function CanvasArea({
   a,
   props,
   height,
-  expanded,
+  state,
 }: {
   g: ReturnType<typeof useDrawnGraph>
   a: ReturnType<typeof useGraphActions>
   props: CodeGraphProps
   height: number | string
-  expanded: ReadonlySet<string>
+  state: ReturnType<typeof useGraphState>
 }) {
   const t = useCoreloomI18n().messages.codeGraph
+  const { selected, expanded } = state
   if (!g.layout)
     return (
       <div
@@ -372,16 +409,20 @@ function CanvasArea({
         order={g.order}
         preferred={shownSelected ?? g.order[0]}
         path={g.lit.edges}
+        fadeOtherLinks={g.fadeOtherLinks}
         dim={g.dim}
         selected={shownSelected}
-        fitTo={a.fitTo}
-        focusRequest={a.focusRequest}
+        requests={a.requests}
+        settled={!g.busy}
         height={height}
         minimap={props.minimap ?? true}
         label={props.label ?? t.label}
         actions={{
           select: (key) => {
             a.select(shownSelected === key ? null : key)
+          },
+          selectOnly: (key) => {
+            if (selected !== key) a.select(key)
           },
           open: (key) => props.onOpen?.(key),
           toggle: (key) => {
@@ -421,7 +462,7 @@ function GraphBody({
   if (!g.index.byKey.size)
     return <p className="m-0 px-4 py-10 text-center text-[13px] text-muted-foreground">{t.empty}</p>
   if (view === 'graph')
-    return <CanvasArea g={g} a={a} props={props} height={canvasHeight} expanded={state.expanded} />
+    return <CanvasArea g={g} a={a} props={props} height={canvasHeight} state={state} />
   return (
     <CodeGraphList
       index={g.index}
@@ -429,6 +470,8 @@ function GraphBody({
       hiddenKinds={g.hiddenKinds}
       kindOf={g.kindOf}
       statuses={statusLayer ? props.statuses : undefined}
+      highlighted={g.highlighted}
+      joining={g.joining}
       selected={selected}
       onSelect={(key) => {
         a.select(selected === key ? null : key)
@@ -482,7 +525,7 @@ function CodeGraph(props: CodeGraphProps) {
   const fullscreen = useFullscreen(root)
   const [view, setView] = useView(props, root)
   const g = useDrawnGraph(props, state, statusLayer)
-  const a = useGraphActions(state, g)
+  const a = useGraphActions(state, g, props.frame)
   useSearchShortcut(root, () => {
     a.setSearching(true)
   })
@@ -516,8 +559,10 @@ function CodeGraph(props: CodeGraphProps) {
         hasStatuses={g.statusCounts.size > 0 && statuses !== undefined}
         fullscreen={fullscreen}
       />
+      {/* One region in two parts: a selection is read without the sentence about the path again. */}
       <p aria-live="polite" className="sr-only">
-        {[a.announcement, lit.text].filter(Boolean).join(' ')}
+        <span>{a.announcement ? `${a.announcement} ` : ''}</span>
+        <span>{lit.text}</span>
       </p>
       {lit.text ? (
         <p className="m-0 border-b border-border-subtle px-3 py-1.5 text-[12.5px] text-fg-secondary">
@@ -556,6 +601,7 @@ export {
   CodeGraph,
   type CodeGraphEdge,
   type CodeGraphFilters,
+  type CodeGraphFrame,
   type CodeGraphKind,
   type CodeGraphKinds,
   type CodeGraphNode,

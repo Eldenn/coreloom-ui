@@ -27,6 +27,11 @@ describe('forViewModel', () => {
     expect(forViewModel({}, { id: 'containers', breadcrumb: null })).toEqual({})
   })
 
+  it('passes the app’s templates for New diagram', () => {
+    const templates = [{ kind: 'c4' as const, text: 'C4Context' }]
+    expect(forViewModel({ templates }, { id: 'containers' })).toEqual({ templates })
+  })
+
   it('tells each callback which view it comes from', () => {
     const calls: string[] = []
     const added: DiagramModelAddition = { element: 'db', relations: [] }

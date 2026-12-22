@@ -494,6 +494,7 @@ async function layoutWithElk(
 }
 
 export {
+  bounds,
   type Box,
   type CodeGraphLayoutRequest,
   type CodeGraphLayoutResponse,

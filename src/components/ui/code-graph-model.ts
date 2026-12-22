@@ -281,16 +281,105 @@ function pathAsShown(keys: readonly string[], shownAs: ReadonlyMap<string, strin
   return out
 }
 
-/** The ids of the drawn edges along a drawn path, in either direction. */
-function pathEdgeIds(path: readonly string[], graph: VisibleGraph): Set<string> {
+/** The ids of the drawn edges along drawn paths, in either direction. */
+function pathsEdgeIds(paths: readonly (readonly string[])[], graph: VisibleGraph): Set<string> {
   const ids = new Set(graph.edges.map((e) => e.id))
   const out = new Set<string>()
-  for (let i = 0; i + 1 < path.length; i++) {
-    const a = path[i] ?? ''
-    const b = path[i + 1] ?? ''
-    for (const id of [`${a}\u0000${b}`, `${b}\u0000${a}`]) if (ids.has(id)) out.add(id)
-  }
+  for (const path of paths)
+    for (let i = 0; i + 1 < path.length; i++) {
+      const a = path[i] ?? ''
+      const b = path[i + 1] ?? ''
+      for (const id of [`${a}\u0000${b}`, `${b}\u0000${a}`]) if (ids.has(id)) out.add(id)
+    }
   return out
+}
+
+/** The ids of the drawn edges along a drawn path, in either direction. */
+function pathEdgeIds(path: readonly string[], graph: VisibleGraph): Set<string> {
+  return pathsEdgeIds([path], graph)
+}
+
+/** The links that join a set of keys. */
+interface JoinedKeys {
+  /** Chains of keys of the full graph, each between two keys of the set. */
+  paths: string[][]
+  /** How many separate sets the keys stay in once those chains join them (1: all joined). */
+  sets: number
+}
+
+/** Where a search that started from every key at once met a node. */
+interface Reached {
+  /** The key of the set nearest to it, and how many links away. */
+  root: string
+  steps: number
+  /** The node before it on the way from `root` (null for `root` itself). */
+  previous: string | null
+}
+
+/** Every node a set of keys reaches, each from the nearest key, links followed either way. */
+function reachFrom(edges: readonly CodeGraphEdge[], keys: readonly string[]): Map<string, Reached> {
+  const next = new Map<string, string[]>()
+  const add = (a: string, b: string) => {
+    const list = next.get(a)
+    if (list) list.push(b)
+    else next.set(a, [b])
+  }
+  for (const e of edges) {
+    add(e.from, e.to)
+    add(e.to, e.from)
+  }
+  for (const list of next.values()) list.sort(byKey)
+  const reached = new Map<string, Reached>()
+  for (const key of [...keys].sort(byKey)) reached.set(key, { root: key, steps: 0, previous: null })
+  // A Map gives back what is added while it is read: this is the breadth-first queue.
+  for (const [key, { root, steps }] of reached)
+    for (const n of next.get(key) ?? [])
+      if (!reached.has(n)) reached.set(n, { root, steps: steps + 1, previous: key })
+  return reached
+}
+
+/**
+ * A tree of short chains of links that joins `keys` (links followed either way), or one tree per
+ * set of keys that no link joins. The nearest keys are joined first, each time by a shortest chain
+ * between the two. One search from all the keys at once, then one pass over the links sorted by
+ * length: the cost follows the size of the graph (links × log links), not the number of keys. It
+ * isn't always the smallest tree there is (finding that one is NP-hard), but never twice as large.
+ * The same graph and keys always give the same tree.
+ */
+function joinKeys(edges: readonly CodeGraphEdge[], keys: readonly string[]): JoinedKeys {
+  const reached = reachFrom(edges, keys)
+  const back = (key: string): string[] => {
+    const out: string[] = []
+    for (let k: string | null | undefined = key; k != null; k = reached.get(k)?.previous)
+      out.push(k)
+    return out
+  }
+  // Links between the surroundings of two keys: each closes a chain between them.
+  const bridges = edges
+    .flatMap((e) => {
+      const a = reached.get(e.from)
+      const b = reached.get(e.to)
+      if (!a || !b || a.root === b.root) return []
+      return [
+        { from: e.from, to: e.to, roots: [a.root, b.root] as const, length: a.steps + b.steps },
+      ]
+    })
+    .sort((a, b) => a.length - b.length || byKey(a.from, b.from) || byKey(a.to, b.to))
+  const group = new Map(keys.map((key) => [key, key]))
+  const groupOf = (key: string): string => {
+    let top = key
+    for (let up = group.get(top); up !== undefined && up !== top; up = group.get(top)) top = up
+    group.set(key, top)
+    return top
+  }
+  const paths: string[][] = []
+  for (const { from, to, roots } of bridges) {
+    const [a, b] = [groupOf(roots[0]), groupOf(roots[1])]
+    if (a === b) continue
+    group.set(a, b)
+    paths.push([...back(from).reverse(), ...back(to)])
+  }
+  return { paths, sets: group.size - paths.length }
 }
 
 export {
@@ -300,10 +389,13 @@ export {
   type CodeGraphNode,
   type GraphIndex,
   indexGraph,
+  type JoinedKeys,
+  joinKeys,
   mergeEdges,
   neighboursOf,
   pathAsShown,
   pathEdgeIds,
+  pathsEdgeIds,
   shortestPath,
   type VisibleEdge,
   type VisibleGraph,

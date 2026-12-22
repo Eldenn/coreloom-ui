@@ -17,9 +17,11 @@ import {
   type CodeGraphEdge,
   type CodeGraphNode,
   indexGraph,
+  joinKeys,
   neighboursOf,
   pathAsShown,
   pathEdgeIds,
+  pathsEdgeIds,
   shortestPath,
   visibleGraph,
 } from '@/components/ui/code-graph-model'
@@ -166,6 +168,64 @@ describe('neighbours and paths', () => {
       'app:web\u0000app:api',
       'app:api\u0000db:main',
     ])
+  })
+})
+
+describe('joinKeys', () => {
+  const { nodes, edges } = shop()
+  const link = (from: string, to: string): CodeGraphEdge => ({ from, to, kind: 'calls' })
+  const nodesOf = (paths: string[][]) => [...new Set(paths.flat())].sort()
+
+  it('joins more than two keys by a tree of short chains, whatever their order', () => {
+    const keys = ['app:web', 'ext:stripe', 'table:invoices', 'table:orders']
+    const joined = joinKeys(edges, keys)
+    // One node, the payment route, joins all four.
+    expect(nodesOf(joined.paths)).toEqual([...keys, 'route:billing.pay'].sort())
+    expect(joined.sets).toBe(1)
+    expect(joined.paths).toHaveLength(keys.length - 1)
+    expect(joinKeys([...edges].reverse(), [...keys].reverse())).toEqual(joined)
+  })
+
+  it('gives a shortest chain between two keys', () => {
+    const joined = joinKeys(edges, ['ext:stripe', 'job:orders.expire'])
+    expect(joined.paths.map((p) => p.length)).toEqual([4])
+    expect(nodesOf(joined.paths)).toEqual(
+      ['ext:stripe', 'route:billing.pay', 'table:orders', 'job:orders.expire'].sort(),
+    )
+  })
+
+  it('says how many sets stay apart when no link joins them', () => {
+    const apart = joinKeys([link('a', 'b'), link('c', 'd'), link('d', 'd')], ['a', 'b', 'c', 'e'])
+    expect(apart).toEqual({ paths: [['a', 'b']], sets: 3 })
+    expect(joinKeys([], ['a'])).toEqual({ paths: [], sets: 1 })
+    expect(joinKeys(edges, [])).toEqual({ paths: [], sets: 0 })
+  })
+
+  it('leaves the keys in place when the drawn graph collapses them into one group', () => {
+    const graph = visibleGraph(indexGraph(nodes), edges, new Set(['app:api']))
+    const { paths } = joinKeys(edges, ['app:web', 'ext:stripe', 'table:orders'])
+    const shown = paths.map((path) => pathAsShown(path, graph.shownAs))
+    expect([...new Set(shown.flat())].sort()).toEqual([
+      'app:web',
+      'ext:stripe',
+      'mod:billing',
+      'mod:orders',
+    ])
+    expect(pathsEdgeIds(shown, graph).size).toBe(3)
+  })
+
+  it('costs about the same for ten keys and for every node of 2,000', () => {
+    // A hub every node calls, and a chain through them all: the worst shapes for a search.
+    const keys = Array.from({ length: 2000 }, (_, i) => `n${String(i)}`)
+    const many = keys.flatMap((key, i) => [link(key, 'hub'), link(key, keys[i + 1] ?? 'n0')])
+    const time = (some: readonly string[]) => {
+      const start = performance.now()
+      expect(joinKeys(many, some).sets).toBe(1)
+      return performance.now() - start
+    }
+    time(keys)
+    // Tens of milliseconds at most here; the bound only catches a cost per key coming back.
+    expect(Math.max(time(keys.slice(0, 10)), time(keys))).toBeLessThan(500)
   })
 })
 
