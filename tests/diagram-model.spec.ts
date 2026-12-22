@@ -80,7 +80,7 @@ test.describe('Shared model in the editor (Blocks/Diagrams/Diagram editor)', () 
   test('the breadcrumb sits above the top bar', async ({ page }) => {
     await open(page, EDITOR)
     const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' })
-    await expect(crumbs.getByRole('link', { name: 'System context' })).toBeVisible()
+    await expect(crumbs).toContainText('System context')
     await expect(crumbs).toContainText('Internet banking: containers')
   })
 

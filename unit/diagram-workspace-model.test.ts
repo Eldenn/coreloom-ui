@@ -23,6 +23,10 @@ describe('forViewModel', () => {
     })
   })
 
+  it('leaves out a breadcrumb the app has none for (null)', () => {
+    expect(forViewModel({}, { id: 'containers', breadcrumb: null })).toEqual({})
+  })
+
   it('passes the app’s templates for New diagram', () => {
     const templates = [{ kind: 'c4' as const, text: 'C4Context' }]
     expect(forViewModel({ templates }, { id: 'containers' })).toEqual({ templates })
