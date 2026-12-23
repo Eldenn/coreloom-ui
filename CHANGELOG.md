@@ -15,8 +15,32 @@ pointing the namespace there in `components.json` (dependencies between items re
 the same namespace):
 
 ```json
-"registries": { "@coreloom": "https://github.com/Eldenn/coreloom-ui/releases/download/v1.3.0/{name}.json" }
+"registries": { "@coreloom": "https://github.com/Eldenn/coreloom-ui/releases/download/v1.4.0/{name}.json" }
 ```
+
+## [1.4.0] - 2026-12-23
+
+### Added
+
+- **CodeGraph**: a closed group has a chevron that opens it, as an open one has a chevron that closes it.
+- **CodeGraph**: `frame={{ keys, id }}` brings a set of nodes into view in place, once per request: when the keys or `id` change, after the layout of whatever changed with them (groups opened, new nodes). The selection, the focus, the filters and the open groups stay as they are, so the app no longer has to mount the graph again with a `key`. The last request wins between a frame and what the person asks for in the graph (a search pick, a focus, a group opened on a large graph).
+- **CodeGraph**: `highlighted` makes a set of nodes stand out, by key, with the links that join them among what the filters show: the path for two nodes, a tree of short chains for more. Each has a pin and says "highlighted" in its accessible name and in the list view, a sentence names them and the nodes in between, a closed group counts those it holds, and the other nodes fade. When links join the highlighted nodes, the other links fade too. The nodes in between say that they join highlighted nodes, in their names and in the list view.
+- **DiagramWorkspace**: `templates` sets the open view's "New diagram" menu, as on DiagramEditor (to start C4 and sequence views empty when the app shares a model between its views, say). Without it, the menu keeps the editor's examples.
+
+### Changed
+
+- **CodeGraph**: clicking the selected node leaves it selected (Space, Escape and the panel's Clear selection still clear it), so that a double click ends with the node selected and opened.
+- **CodeGraph**: on a large graph (more than 400 nodes drawn), opening a group brings what it holds into view.
+- **CodeGraph**: a selection is announced on its own, without the sentence about the `path` again.
+
+### Fixed
+
+- **CodeGraph**: nodes can be clicked with a mouse and by touch: a click selects, a double click opens, the chevron opens or closes a group. Clicks used to fall through to the canvas. Dragging still moves the view, from the background or from a node.
+- **CodeGraph**: the keyboard focus stays in the graph when the focused node goes away (a group opened or closed, or a large graph moved so far that the node is no longer drawn). On a large graph, pressing the background no longer moves the view back to the last focused node.
+- **CodeGraph**: moving the focus between the nodes of a large graph, or opening a group in it, no longer draws every node again.
+- **CodeGraph**: a node picked in the search of the graph view takes the keyboard focus once, and no longer again each time the graph comes back from the list view. A pick made in the list view still takes it when the graph comes back.
+- **CodeGraph**: the links of a `path` are drawn in the accent colour, as their arrowheads already were.
+- **DiagramEditor**, **DiagramWorkspace**: a `breadcrumb` of `null` (a view that has none) no longer leaves an empty row above the top bar.
 
 ## [1.3.0] - 2026-12-16
 
@@ -1355,6 +1379,7 @@ Gauge: the number, label and status now sit on the ring's center and stay inside
   the blocks `app-shell`, `auth`, `settings`, `marketing` and `docs`.
 - Storybook with a theme switch and the accessibility panel, published on GitHub Pages.
 
+[1.4.0]: https://github.com/Eldenn/coreloom-ui/releases/tag/v1.4.0
 [1.3.0]: https://github.com/Eldenn/coreloom-ui/releases/tag/v1.3.0
 [1.2.0]: https://github.com/Eldenn/coreloom-ui/releases/tag/v1.2.0
 [1.1.0]: https://github.com/Eldenn/coreloom-ui/releases/tag/v1.1.0
