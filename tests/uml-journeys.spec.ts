@@ -32,8 +32,11 @@ const status = (page: Page) => page.getByRole('status').filter({ hasText: /diagr
 const tools = (page: Page) => page.getByRole('toolbar', { name: 'Drawing tools' })
 
 async function startNew(page: Page, kind: string) {
+  const before = (await status(page).textContent()) ?? ''
   await page.getByRole('button', { name: 'New diagram' }).click()
   await page.getByRole('menuitem', { name: kind, exact: true }).click()
+  // The editor reads a new text when it has time: until then the line still counts the old diagram.
+  await expect(status(page)).not.toHaveText(before)
 }
 
 /** The formats this diagram can be written in (the others are off). */
