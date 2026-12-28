@@ -48,10 +48,6 @@ function CommandDialog({
   description ??= t.command.description
   return (
     <Dialog {...props}>
-      <DialogHeader className="sr-only">
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
-      </DialogHeader>
       <DialogContent
         className={cn(
           'top-[12vh] translate-y-0 gap-0 overflow-hidden p-0 data-[state=closed]:slide-out-to-top-2 data-[state=open]:slide-in-from-top-2 sm:max-w-[560px]',
@@ -59,6 +55,11 @@ function CommandDialog({
         )}
         showCloseButton={showCloseButton}
       >
+        {/* Inside, so that a closed palette leaves no heading on the page. */}
+        <DialogHeader className="sr-only">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
         <Command
           filter={filter}
           className="**:data-[slot=command-input-wrapper]:h-14 [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input]]:h-14 [&_[cmdk-input]]:text-[15px] [&_[cmdk-item]]:py-2.5"

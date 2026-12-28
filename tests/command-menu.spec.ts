@@ -11,6 +11,17 @@ async function openPalette(page: Page) {
   return { palette, input: palette.getByRole('combobox'), options: palette.getByRole('option') }
 }
 
+test('a closed palette leaves nothing on the page', async ({ page }) => {
+  await openStory(page, 'blocks-docs--search-as-you-type', 'dark')
+  const title = page.getByRole('heading', { name: 'Search…' })
+  await expect(title).toHaveCount(0)
+  await page.getByRole('button', { name: 'Search…' }).click()
+  await expect(page.getByRole('dialog', { name: 'Search…' })).toBeVisible()
+  await expect(title).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(title).toHaveCount(0)
+})
+
 test.describe('Command menu · onSearch', () => {
   test('puts what the app found before the groups that match', async ({ page }) => {
     const { palette, input, options } = await openPalette(page)
