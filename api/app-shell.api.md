@@ -26,6 +26,7 @@ AppShell.onSignOut?: (() => void) | undefined
 AppShell.breadcrumbs?: Crumb[] | undefined
 AppShell.commands?: CommandMenuGroup[] | undefined
 AppShell.onAskAi?: ((query: string) => void) | undefined
+AppShell.onSearch?: ((query: string) => Promise<CommandMenuGroup[]>) | undefined
 AppShell.headerActions?: React.ReactNode
 AppShell.defaultSidebarOpen?: boolean | undefined
 AppShell.fullWidth?: boolean | undefined

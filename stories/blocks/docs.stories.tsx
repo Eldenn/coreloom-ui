@@ -167,3 +167,54 @@ export const AskAi: Story = {
     )
   },
 }
+
+const tasks = [
+  'CREW-12 Sign in with GitHub',
+  'CREW-13 Sign out everywhere',
+  'CREW-21 Keep the history of a task',
+]
+
+/** Stands for your API. "offline" fails, to see what people are told. */
+function findTasks(query: string) {
+  return new Promise<{ heading: string; items: { label: string; onSelect: () => void }[] }[]>(
+    (resolve, reject) => {
+      setTimeout(() => {
+        if (query === 'offline') {
+          reject(new Error('offline'))
+          return
+        }
+        const found = tasks.filter((task) => task.toLowerCase().includes(query.toLowerCase()))
+        const items = found.map((label) => ({ label, onSelect: () => {} }))
+        resolve(items.length > 0 ? [{ heading: 'Tasks', items }] : [])
+      }, 300)
+    },
+  )
+}
+
+/** The palette with `onSearch`: open it (⌘K) and type "sign". Your app looks for what can't be listed up front, and its results come before the groups that match. */
+export const SearchAsYouType: Story = {
+  name: 'Search from the palette',
+  render: (args) => (
+    <DocsLayout
+      {...args}
+      header={
+        <SiteHeader
+          maxWidth="max-w-[1240px]"
+          brand={
+            <span className="font-display text-[18px] font-bold text-foreground">
+              Core<span className="text-primary-text">loom</span>
+            </span>
+          }
+          actions={
+            <>
+              <CommandMenu triggerLabel="Search…" groups={askAiGroups} onSearch={findTasks} />
+              <ThemeToggle />
+            </>
+          }
+        />
+      }
+    >
+      <DocsPageHeader title="Tasks" lead="Open the search and type a few letters of a task." />
+    </DocsLayout>
+  ),
+}

@@ -3879,7 +3879,7 @@
       "name": "command-menu",
       "type": "registry:component",
       "title": "CommandMenu",
-      "description": "The ⌘K palette: a header search button and a CommandDialog fed with plain data, with an optional \"Ask AI\" item (onAskAi).",
+      "description": "The ⌘K palette: a header search button and a CommandDialog fed with plain data, with an optional \"Ask AI\" item (onAskAi) and a search your app answers as people type (onSearch).",
       "dependencies": ["lucide-react@^1", "cmdk@^1"],
       "registryDependencies": [
         "@coreloom/theme",
@@ -3888,6 +3888,7 @@
         "@coreloom/button",
         "@coreloom/command",
         "@coreloom/kbd",
+        "@coreloom/spinner",
         "@coreloom/render-icon"
       ],
       "files": [

@@ -19,6 +19,7 @@ function AppShell({
   breadcrumbs,
   commands,
   onAskAi,
+  onSearch,
   headerActions,
   defaultSidebarOpen = true,
   fullWidth = false,
@@ -30,6 +31,8 @@ function AppShell({
   commands?: CommandMenuGroup[]
   /** Adds "Ask AI: “…”" to the ⌘K palette; called with what was typed. */
   onAskAi?: (query: string) => void
+  /** Looks for more than `commands` can hold as people type in the ⌘K palette. See CommandMenu. */
+  onSearch?: (query: string) => Promise<CommandMenuGroup[]>
   /** Extra header buttons, placed before the theme toggle (notifications, help…). */
   headerActions?: React.ReactNode
   defaultSidebarOpen?: boolean
@@ -49,7 +52,12 @@ function AppShell({
           actions={
             <>
               {commands && (
-                <CommandMenu groups={commands} triggerLabel={t.appShell.search} onAskAi={onAskAi} />
+                <CommandMenu
+                  groups={commands}
+                  triggerLabel={t.appShell.search}
+                  onAskAi={onAskAi}
+                  onSearch={onSearch}
+                />
               )}
               {headerActions}
               <ThemeMenu />

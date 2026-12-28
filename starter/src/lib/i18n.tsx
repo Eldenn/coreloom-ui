@@ -1344,6 +1344,9 @@ const en = {
     placeholder: 'Type a command or search…',
     empty: 'No results found.',
     askAi: (query: string) => `Ask AI: “${query}”`,
+    searching: 'Searching…',
+    failed: 'The search didn’t work. Try again.',
+    found: (count: number) => (count === 1 ? '1 result found' : `${count} results found`),
   },
   appShell: {
     search: 'Search or jump to…',
@@ -4957,6 +4960,9 @@ const fr: Messages = {
     placeholder: 'Tapez une commande ou recherchez…',
     empty: 'Aucun résultat.',
     askAi: (query) => `Demander à l’IA : « ${query} »`,
+    searching: 'Recherche en cours…',
+    failed: 'La recherche n’a pas fonctionné. Réessayez.',
+    found: (count) => (count > 1 ? `${count} résultats trouvés` : `${count} résultat trouvé`),
   },
   appShell: {
     search: 'Rechercher ou aller à…',
