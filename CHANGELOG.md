@@ -15,8 +15,19 @@ pointing the namespace there in `components.json` (dependencies between items re
 the same namespace):
 
 ```json
-"registries": { "@coreloom": "https://github.com/Eldenn/coreloom-ui/releases/download/v1.4.0/{name}.json" }
+"registries": { "@coreloom": "https://github.com/Eldenn/coreloom-ui/releases/download/v1.5.0/{name}.json" }
 ```
+
+## [1.5.0] - 2026-12-29
+
+### Added
+
+- **CommandMenu**: `onSearch={(query) => Promise<CommandMenuGroup[]>}` lets your app look for more than it can list up front (tasks, documents, people), a moment after the last key. Its results come before the `groups` that match, and results for an earlier query are never offered. People see that it searches or that it failed, and screen readers hear how many results it found.
+- **AppShell**: `onSearch` does the same for the palette of its header.
+
+### Fixed
+
+- **CommandDialog**: its title and description are in the page only while it is open. A closed palette left a heading that screen readers found on every page.
 
 ## [1.4.0] - 2026-12-23
 
@@ -1379,6 +1390,7 @@ Gauge: the number, label and status now sit on the ring's center and stay inside
   the blocks `app-shell`, `auth`, `settings`, `marketing` and `docs`.
 - Storybook with a theme switch and the accessibility panel, published on GitHub Pages.
 
+[1.5.0]: https://github.com/Eldenn/coreloom-ui/releases/tag/v1.5.0
 [1.4.0]: https://github.com/Eldenn/coreloom-ui/releases/tag/v1.4.0
 [1.3.0]: https://github.com/Eldenn/coreloom-ui/releases/tag/v1.3.0
 [1.2.0]: https://github.com/Eldenn/coreloom-ui/releases/tag/v1.2.0
