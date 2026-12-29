@@ -11,6 +11,7 @@ CommandMenu.placeholder?: string | undefined
 CommandMenu.triggerLabel?: string | undefined
 CommandMenu.emptyText?: string | undefined
 CommandMenu.onAskAi?: ((query: string) => void) | undefined
+CommandMenu.onSearch?: ((query: string) => Promise<CommandMenuGroup[]>) | undefined
 CommandMenu.shortcut?: boolean | undefined
 CommandMenu.className?: string | undefined
 type CommandMenuGroup = {}

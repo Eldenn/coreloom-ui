@@ -1343,6 +1343,9 @@ export const es: Messages = {
     placeholder: 'Escribe un comando o busca…',
     empty: 'No se encontraron resultados.',
     askAi: (query) => `Preguntar a la IA: «${query}»`,
+    searching: 'Buscando…',
+    failed: 'La búsqueda no ha funcionado. Inténtalo de nuevo.',
+    found: (count) => (count === 1 ? '1 resultado encontrado' : `${count} resultados encontrados`),
   },
   appShell: {
     search: 'Buscar o ir a…',

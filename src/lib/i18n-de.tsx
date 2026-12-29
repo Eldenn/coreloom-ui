@@ -1354,6 +1354,9 @@ export const de: Messages = {
     placeholder: 'Befehl eingeben oder suchen…',
     empty: 'Nichts gefunden.',
     askAi: (query) => `KI fragen: „${query}“`,
+    searching: 'Suche läuft…',
+    failed: 'Die Suche hat nicht funktioniert. Versuch es noch einmal.',
+    found: (count) => (count === 1 ? '1 Ergebnis gefunden' : `${count} Ergebnisse gefunden`),
   },
   appShell: {
     search: 'Suchen oder springen zu…',

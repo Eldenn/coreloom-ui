@@ -11,7 +11,7 @@ The product layout as one installable block: sidebar, header, ⌘K palette, them
 - `workspaces` (`{ name, plan?, logo? }`) with `activeWorkspace`, `onWorkspaceSelect` and `onWorkspaceCreate`;
 - `groups` of navigation (`{ label, items: [{ title, url, icon, isActive?, badge? }] }`, icons from `lucide-react`, as a component `HomeIcon` or an element `<HomeIcon />` — use elements from a Next.js server component) and `secondary` links;
 - `user` (`{ name, email?, role?, avatar? }`) with `menu` entries and `onSignOut`;
-- `breadcrumbs` (`{ label, href? }`), `commands` for the palette (`{ heading, items: [{ label, icon?, shortcut?, onSelect }] }`), `onAskAi(query)` to add "Ask AI: “…”" to the palette, and `headerActions`;
+- `breadcrumbs` (`{ label, href? }`), `commands` for the palette (`{ heading, items: [{ label, icon?, shortcut?, onSelect }] }`), `onAskAi(query)` to add "Ask AI: “…”" to the palette, `onSearch(query)` to look for more than `commands` can hold (it returns a promise of the same groups), and `headerActions`;
 - the sidebar's shape, as `Sidebar`'s: `collapsible` (`offcanvas`, `icon`, `none`), `side` (`left`, `right`), `variant` (`sidebar`, `floating`, `inset`), and `defaultSidebarOpen` (true);
 - the page as children: start with `<PageHeader title description actions>`, then `StatCard`s, tables, forms.
 
