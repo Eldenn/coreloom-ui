@@ -13,6 +13,7 @@ A terminal for programs that draw the whole screen: vim, htop, tmux, an agent's 
 - **Phones.** A finger scrolls the program, or the history; two fingers zoom the page. A tap never clicks in the program nor opens the keyboard: the button does. For short answers, add your own bar of keys with `ref`: `sendKey("ArrowUp")` sends the form the program expects at that moment, and `focus()` opens the keyboard.
 - **Colours and font.** The 16 colours, the text, the cursor and the selection come from the tokens, and follow the theme, accent and surface set on `<html>`. Other colours are the program's. `minimumContrastRatio` lifts text that lacks contrast, except dim text (half the ratio) and the characters that draw boxes and bars. 1 leaves every colour as sent.
 - **Screen readers.** The rows on screen can be read line by line. What changes is not announced: a full-screen program redraws all the time. When something needs the person (a question, the end of a task), announce it from your app. The history inside tmux is not in the page.
+- **When xterm.js can't load** (the network drops, a new release removed the file), the terminal says so and offers to reload the page. Safari keeps the failure for the tab even then: opening the page in another tab works.
 - **Content Security Policy.** xterm.js writes inline styles: `style-src` needs `'unsafe-inline'`.
 
 **In an app:** `pnpm dlx shadcn@latest add @coreloom/terminal-emulator` and import from `@/components/ui/terminal-emulator`.
