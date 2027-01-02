@@ -406,7 +406,7 @@ function stripAnsi(text: string): string {
 // syntax colours are, so they keep their contrast on the inset surface in both themes.
 const mix = (token: string, amount: number) =>
   `color-mix(in oklab, var(--color-${token}) ${String(amount)}%, var(--color-foreground))`
-const BASE_COLORS: readonly string[] = [
+const ANSI_BASE_COLORS: readonly string[] = [
   'var(--color-muted-foreground)', // black
   mix('destructive', 82), // red
   mix('success', 78), // green
@@ -437,7 +437,7 @@ const BASE_BACKGROUNDS: readonly string[] = [
 
 /** xterm's 256-colour palette: 16 base colours, a 6×6×6 cube, then 24 greys. */
 function paletteColor(n: number, background: boolean): string {
-  if (n < 16) return background ? (BASE_BACKGROUNDS[n % 8] ?? '') : (BASE_COLORS[n] ?? '')
+  if (n < 16) return background ? (BASE_BACKGROUNDS[n % 8] ?? '') : (ANSI_BASE_COLORS[n] ?? '')
   if (n < 232) {
     const level = (v: number) => (v === 0 ? 0 : 55 + v * 40)
     const i = n - 16
@@ -625,6 +625,7 @@ function AnsiOutput({
 }
 
 export {
+  ANSI_BASE_COLORS,
   type AnsiColor,
   type AnsiLine,
   AnsiLineView,

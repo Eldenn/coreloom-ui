@@ -127,6 +127,7 @@ const COMPONENTS = [
   'HighlightedCodeViewer',
   'AnsiOutput',
   'Terminal',
+  'TerminalEmulator',
   'LogViewer',
   'DiffViewer',
   'JsonViewer',

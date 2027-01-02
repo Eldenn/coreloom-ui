@@ -1,0 +1,19 @@
+import { Canvas, Markdown, Meta } from '@storybook/addon-docs/blocks'
+import * as Stories from '../components/terminal-emulator.stories'
+import guide from './TerminalEmulator.md?raw'
+
+<Meta title="Guidelines/Developer/Terminal emulator" />
+
+<Markdown>{guide}</Markdown>
+
+## Example
+
+<Canvas of={Stories.Keys} />
+
+## A bar of keys for a phone
+
+<Canvas of={Stories.WithKeyBar} />
+
+## A new connection
+
+<Canvas of={Stories.Reconnect} />

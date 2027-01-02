@@ -1,0 +1,39 @@
+<!-- @dsCard group="Data display" height=340 subtitle="xterm.js · full-screen programs · keys · touch" -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  html,body{margin:0}
+  body{background:var(--bg-1);color:var(--fg-1);font-family:var(--font-sans);}
+  #root{padding:24px 28px}
+</style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    function render() {
+      const UI = window.CoreloomUIDesignSystem_ff5f32;
+      if (!UI || !UI.TerminalEmulator || !window.ReactDOM) return setTimeout(render, 50);
+      const h = React.createElement;
+      const e = '\x1b[';
+      const received = [];
+      let size = '', show = () => {};
+      const draw = () => show(
+        e + '?1049h' + e + '2J' + e + 'H' + e + '1mKey viewer' + e + '0m  ' + size + '\r\n' +
+        e + '2mType: each key shows as the program gets it.' + e + '0m\r\n\r\n' +
+        received.slice(-8).map((text) => e + '36m›' + e + '0m ' + text).join('\r\n')
+      );
+      const session = {
+        onData: (listener) => { show = listener; draw(); return () => { show = () => {}; }; },
+        write: (bytes) => { received.push(JSON.stringify(new TextDecoder().decode(bytes))); draw(); },
+        resize: (columns, rows) => { size = columns + ' × ' + rows; draw(); },
+      };
+      ReactDOM.createRoot(document.getElementById('root')).render(
+        h('div', { style: { maxWidth: 620 } }, h(UI.TerminalEmulator, { session, 'aria-label': 'Key viewer', className: 'h-[280px]' }))
+      );
+    }
+    render();
+  </script>
+</body>
+</html>
