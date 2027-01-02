@@ -43,7 +43,7 @@ const KEYS: Record<TerminalEmulatorKey, string> = {
 /** What a key sends. Full-screen programs ask for other arrows (application cursor keys). */
 function keySequence(key: TerminalEmulatorKey, applicationCursorKeys: boolean): string {
   const sequence = KEYS[key]
-  return applicationCursorKeys && key.startsWith('Arrow') ? sequence.replace('[', 'O') : sequence
+  return applicationCursorKeys && key.startsWith('Arrow') ? `\x1bO${sequence.slice(-1)}` : sequence
 }
 
 /** xterm.js gives old mouse reports as one character per byte: they aren't text to encode. */
