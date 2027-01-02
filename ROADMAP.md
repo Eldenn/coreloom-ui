@@ -30,7 +30,6 @@ Release candidates (`1.0.0-rc.x`) are published under `/next/` while the last po
 ## Later, maybe
 
 - Performance budgets for the heaviest blocks (render and interaction timings in CI).
-- A terminal backed by xterm.js for apps that need a full emulator.
 - The feature flags block's rule editor on top of the filter bar.
 
 ## Not planned

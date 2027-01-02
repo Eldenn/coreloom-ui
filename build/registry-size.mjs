@@ -16,7 +16,7 @@ const root = path.resolve(import.meta.dirname, '..')
 const BUDGET_FILE = path.join(root, 'build/registry-sizes.json')
 
 // Packages too heavy for `all`: they come with the `charts` and `editors` groups, or their own item.
-const HEAVY = ['recharts', '@codemirror/', '@lezer/', '@tiptap/', '@xyflow/react']
+const HEAVY = ['recharts', '@codemirror/', '@lezer/', '@tiptap/', '@xyflow/react', '@xterm/']
 // The budget's margin: 10 % and 1 KB, so a bundler update or a small fix doesn't fail the check.
 const MARGIN = { ratio: 0.1, bytes: 1024 }
 const CONCURRENCY = 4

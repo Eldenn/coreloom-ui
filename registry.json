@@ -2531,6 +2531,39 @@
       }
     },
     {
+      "name": "terminal-emulator",
+      "type": "registry:ui",
+      "title": "TerminalEmulator",
+      "description": "A terminal for full-screen programs (vim, htop, tmux, an agent's command line), drawn by xterm.js, loaded on demand: your session gives the bytes, gets what is typed and the size; a shortcut to leave, rows a screen reader can read, scrolling with a finger.",
+      "dependencies": ["@xterm/addon-fit@^0.11", "@xterm/xterm@^6"],
+      "registryDependencies": [
+        "@coreloom/theme",
+        "@coreloom/utils",
+        "@coreloom/i18n",
+        "@coreloom/ansi-output",
+        "@coreloom/button",
+        "@coreloom/keyboard-shortcuts",
+        "@coreloom/spinner"
+      ],
+      "files": [
+        {
+          "path": "src/components/ui/terminal-emulator.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "src/components/ui/terminal-emulator-engine.ts",
+          "type": "registry:ui"
+        },
+        {
+          "path": "src/components/ui/terminal-emulator-model.ts",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "stability": "experimental"
+      }
+    },
+    {
       "name": "log-viewer",
       "type": "registry:ui",
       "title": "LogViewer",
@@ -3843,14 +3876,15 @@
       "name": "everything",
       "type": "registry:item",
       "title": "Coreloom UI — everything",
-      "description": "Every Coreloom UI component in one install: `all`, `charts`, `editors`, `node-editor`, `uml-diagram` and `diagram-code-block`.",
+      "description": "Every Coreloom UI component in one install: `all`, `charts`, `editors`, `node-editor`, `uml-diagram`, `diagram-code-block` and `terminal-emulator`.",
       "registryDependencies": [
         "@coreloom/all",
         "@coreloom/charts",
         "@coreloom/editors",
         "@coreloom/node-editor",
         "@coreloom/uml-diagram",
-        "@coreloom/diagram-code-block"
+        "@coreloom/diagram-code-block",
+        "@coreloom/terminal-emulator"
       ],
       "dependencies": []
     },

@@ -2875,6 +2875,17 @@ export const de: Messages = {
     shown: (n, total) =>
       `${n.toLocaleString('de')} von ${total.toLocaleString('de')} ${total === 1 ? 'Zeile' : 'Zeilen'} angezeigt`,
   },
+  terminalEmulator: {
+    label: 'Terminal',
+    input: 'Terminal-Eingabe',
+    type: 'Im Terminal schreiben',
+    read: 'Zum Terminal',
+    readOnly: 'Eingabe deaktiviert',
+    leave: 'zum Verlassen',
+    loading: 'Terminal wird geöffnet…',
+    failed: 'Das Terminal konnte nicht geöffnet werden.',
+    reload: 'Seite neu laden',
+  },
   terminalConsole: {
     label: 'Terminals',
     sessions: 'Offene Terminals',

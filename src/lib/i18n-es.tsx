@@ -2847,6 +2847,17 @@ export const es: Messages = {
     shown: (n, total) =>
       `${n.toLocaleString('es')} de ${total.toLocaleString('es')} ${total === 1 ? 'línea mostrada' : 'líneas mostradas'}`,
   },
+  terminalEmulator: {
+    label: 'Terminal',
+    input: 'Entrada del terminal',
+    type: 'Escribir en el terminal',
+    read: 'Ir al terminal',
+    readOnly: 'Escritura desactivada',
+    leave: 'para salir',
+    loading: 'Abriendo el terminal…',
+    failed: 'No se pudo abrir el terminal.',
+    reload: 'Recargar la página',
+  },
   terminalConsole: {
     label: 'Terminales',
     sessions: 'Terminales abiertas',

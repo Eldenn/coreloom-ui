@@ -19,8 +19,7 @@
 //   return. `context.read()` asks a question mid-command (a confirmation, a password).
 // - A session (`session`): a process that prints its own prompt, like a shell on a PTY. Enter sends
 //   the line with "\r", Ctrl+C sends "\x03" (or calls `interrupt`), and the size follows the box.
-//   The same `TerminalSession` shape fits xterm.js if you later need full-screen programs (vim,
-//   htop): this terminal is line based and doesn't draw them.
+//   This terminal is line based: for full-screen programs (vim, htop), use TerminalEmulator.
 import { CheckIcon, CopyIcon, EraserIcon, SquareIcon, SquareTerminalIcon } from 'lucide-react'
 import * as React from 'react'
 
@@ -58,7 +57,7 @@ interface TerminalCommandContext {
 
 /**
  * A running process the terminal talks to (a PTY behind a WebSocket, a Tauri or VS Code process).
- * The same shape xterm.js uses: data out, keys in.
+ * Data out, lines in.
  */
 interface TerminalSession {
   /** Output from the process (ANSI). Returns the unsubscribe function. */

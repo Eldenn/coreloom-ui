@@ -5,6 +5,7 @@ Stability: experimental. Written by `pnpm api:report` from the code; don't edit 
 ## src/components/ui/ansi-output.tsx
 
 ```ts
+const ANSI_BASE_COLORS: readonly string[]
 type AnsiColor = string | number
 type AnsiLine = readonly AnsiSpan[]
 function AnsiLineView

@@ -2806,6 +2806,17 @@ const en = {
     shown: (n: number, total: number) =>
       `${n.toLocaleString('en')} of ${total.toLocaleString('en')} lines shown`,
   },
+  terminalEmulator: {
+    label: 'Terminal',
+    input: 'Terminal input',
+    type: 'Type in the terminal',
+    read: 'Go to the terminal',
+    readOnly: 'Typing is off',
+    leave: 'to leave',
+    loading: 'Opening the terminal…',
+    failed: 'The terminal could not open.',
+    reload: 'Reload the page',
+  },
   terminalConsole: {
     label: 'Terminals',
     sessions: 'Open terminals',
@@ -6478,6 +6489,17 @@ const fr: Messages = {
     noMatch: 'Aucune ligne ne correspond.',
     shown: (n, total) =>
       `${n.toLocaleString('fr')} ${n > 1 ? 'lignes affichées' : 'ligne affichée'} sur ${total.toLocaleString('fr')}`,
+  },
+  terminalEmulator: {
+    label: 'Terminal',
+    input: 'Saisie du terminal',
+    type: 'Écrire dans le terminal',
+    read: 'Aller au terminal',
+    readOnly: 'Saisie désactivée',
+    leave: 'pour sortir',
+    loading: 'Ouverture du terminal…',
+    failed: 'Le terminal n’a pas pu s’ouvrir.',
+    reload: 'Recharger la page',
   },
   terminalConsole: {
     label: 'Terminaux',
